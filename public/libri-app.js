@@ -75,6 +75,7 @@
   // ---------------- one book ----------------
   function bookPage(main) {
     const { book: b, quotes, log, quiz, quizLocked } = S.book;
+    const guide = S.book.guide || { places: {}, characters: [] };
     const takeaways = quotes.filter((q) => q.kind === "Takeaway");
     const mine = quotes.filter((q) => q.kind !== "Takeaway");
     main.append(h("div", { class: "bk-head" }, cover(b),
@@ -86,9 +87,10 @@
           b.status === "Reading" && b.chapter ? h("span", { class: "chip", text: b.chapter }) : null,
           b.format ? h("span", { class: "chip", text: b.format }) : null,
           b.quizBest != null ? h("span", { class: "chip", text: `Quiz best ${b.quizBest}%` }) : null))));
+    if (guide.characters.length) main.append(cast(guide.characters, b));
     const tabs = [["takeaways", "Ideas", takeaways.length], ["mine", "My lines", mine.length], ["notes", "Notes", log.length], ["quiz", "Quiz", quiz.length]];
     main.append(h("nav", { class: "tabs" }, tabs.map(([k, t, n]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), onclick: () => { S.tab = k; S.quiz = null; render(); } }, t, n ? h("b", { text: String(n) }) : null))));
-    if (S.tab === "takeaways") ideas(main, takeaways, b);
+    if (S.tab === "takeaways") ideas(main, takeaways, b, guide.places);
     else if (S.tab === "mine") lines(main, mine, b);
     else if (S.tab === "notes") notes(main, log);
     else quizView(main, quiz, quizLocked, b);
@@ -112,10 +114,24 @@
     for (const q of list) { const k = chNo(q.chapter); if (!m.has(k)) m.set(k, []); m.get(k).push(q); }
     return [...m.entries()].sort((a, b) => a[0] - b[0]);
   }
-  function ideas(main, list, b) {
+  // Main characters so far, in the order they appear. Only chapters already read come from the server.
+  function cast(list, b) {
+    const sorted = list.slice().sort((x, y) => chNo(x.ch) - chNo(y.ch));
+    const box = h("details", { class: "cast", open: S.castOpen ?? sorted.length <= 6 },
+      h("summary", { onclick: () => { S.castOpen = !box.open; } }, "Characters", h("b", { text: String(sorted.length) }),
+        b.status === "Reading" && b.chapterNo ? h("span", { text: "so far, through chapter " + (b.chapterNo - 1) }) : null),
+      h("ul", null, sorted.map((c) => h("li", null,
+        h("span", { class: "nm", text: c.name }),
+        chNo(c.ch) ? h("span", { class: "fc", text: "Ch " + chNo(c.ch) }) : null,
+        c.desc ? h("p", { text: c.desc }) : null))));
+    return box;
+  }
+  function ideas(main, list, b, places) {
+    places = places || {};
     if (!list.length) { main.append(h("p", { class: "empty", text: "No ideas yet. Ask Claude to summarize the chapters you've read, and one idea per chapter lands here." })); return; }
     for (const [ch, qs] of byChapter(list)) {
       main.append(h("section", { class: "ch" }, h("h3", { text: ch ? "Chapter " + ch : "Whole book" }, ch === b.chapterNo && b.status === "Reading" ? h("span", { class: "chip", text: "You're here" }) : null),
+        places[String(ch)] ? h("p", { class: "place", text: places[String(ch)] }) : null,
         qs.map((q) => point(q, false)),
         qs.some((q) => (q.applied || []).length) ? null : h("p", { class: "ask-roger", text: "Roger will ask how you used this one." })));
     }

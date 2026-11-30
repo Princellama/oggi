@@ -29,6 +29,17 @@ function parseQuiz(s) {
     return Array.isArray(q) ? q.filter((x) => x && x.q && Array.isArray(x.options) && Number.isInteger(x.answer)) : [];
   } catch { return []; }
 }
+// Guide: where each chapter happens and the main characters, each tagged with the chapter they first appear in.
+function parseGuide(s) {
+  const g = { places: {}, characters: [] };
+  if (!s) return g;
+  try {
+    const j = JSON.parse(s);
+    if (j && typeof j.places === "object" && !Array.isArray(j.places)) for (const [k, v] of Object.entries(j.places)) if (v) g.places[String(chapterNo(k))] = String(v);
+    if (j && Array.isArray(j.characters)) g.characters = j.characters.filter((c) => c && c.name).map((c) => ({ name: String(c.name), ch: String(c.ch || ""), desc: String(c.desc || "") }));
+  } catch {}
+  return g;
+}
 function toBook(pg) {
   const p = pg.properties;
   const b = {
@@ -40,6 +51,7 @@ function toBook(pg) {
   if (!b.cover && b.isbn) b.cover = `https://covers.openlibrary.org/b/isbn/${b.isbn.replace(/[^0-9Xx]/g, "")}-M.jpg`;
   b.chapterNo = chapterNo(b.chapter);
   b.quiz = parseQuiz(read(p["Quiz"])).concat(parseQuiz(read(p["Quiz extra"])));
+  b.guide = parseGuide(read(p["Guide"]));
   return b;
 }
 function toQuote(pg) {
@@ -62,13 +74,20 @@ async function list() {
   const qs = quotes.map(toQuote);
   const out = books.map(toBook).map((b) => {
     const mine = qs.filter((q) => q.book.some((id) => dash(id) === dash(b.id)));
-    const { quiz, ...rest } = b;
+    const { quiz, guide, ...rest } = b;
     return { ...rest, quizCount: quiz.filter((q) => chapterNo(q.ch) < (b.status === "Finished" ? 1e9 : b.chapterNo)).length,
       takeaways: mine.filter((q) => q.kind === "Takeaway").length, captured: mine.filter((q) => q.kind !== "Takeaway").length,
       applied: mine.reduce((n, q) => n + q.applied.length, 0) };
   });
   out.sort((a, b) => (STATUS_ORDER[a.status] ?? 9) - (STATUS_ORDER[b.status] ?? 9) || String(b.started || "").localeCompare(String(a.started || "")) || a.title.localeCompare(b.title));
   return { books: out };
+}
+
+// Only what Eric has read: places and characters from chapters before the one he's on (all once the book is done).
+function revealed(g, upTo) {
+  const places = {};
+  for (const [k, v] of Object.entries(g.places)) if (Number(k) < upTo) places[k] = v;
+  return { places, characters: g.characters.filter((c) => chapterNo(c.ch) < upTo) };
 }
 
 // One book: its takeaways and captured lines (with Roger's answers), Daily Log notes and answers that name it, and the quiz.
@@ -87,7 +106,7 @@ async function get(id) {
   // Quiz only on chapters Eric has finished (all of them once the book is done).
   const upTo = b.status === "Finished" ? 1e9 : b.chapterNo;
   const quiz = b.quiz.filter((q) => chapterNo(q.ch) < upTo);
-  return { book: { ...b, quiz: undefined }, quotes: qs.map(({ book, ...q }) => q), log, quiz, quizLocked: b.quiz.length - quiz.length };
+  return { book: { ...b, quiz: undefined, guide: undefined }, quotes: qs.map(({ book, ...q }) => q), log, quiz, quizLocked: b.quiz.length - quiz.length, guide: revealed(b.guide, upTo) };
 }
 
 // Eric adds a line he wants to keep.
