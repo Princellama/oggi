@@ -623,10 +623,33 @@
       }
       card.append(ul);
       if (c.k === "Devoted") card.append(devotedFinder());
+      if (c.k === "Humana") card.append(humanaDoctorOnDemand());
       grid.append(card);
     }
     main.append(grid);
     portals(main);
+  }
+
+  // ---------------- Humana: Doctor On Demand (new benefit, from Humana's agent flyer, Dec 2026) ----------------
+  const HUMANA_DOD = "https://doctorondemand.com/humana-ma";
+  const HUMANA_DOD_FLYER = "/carriers/humana-doctor-on-demand.png";
+  function humanaDoctorOnDemand() {
+    const ul = h("ul", { class: "hu-list" },
+      ...["24/7/365 video visits with board-certified doctors",
+        "Licensed therapists online for mental health support",
+        "Board-certified psychiatrists: medication management, new diagnoses",
+        "Prescriptions sent to the pharmacy they choose",
+        "From a smartphone, tablet or computer"].map((t) => h("li", { text: t })));
+    return h("div", { class: "dv-find" },
+      h("p", { class: "dv-k", text: "New benefit · Doctor On Demand" }),
+      h("p", { class: "stance", style: "margin:0 0 8px", text: "Humana individual and group MA members get 24/7 virtual care from one app: colds, anxiety, prescription refills and everything in between." }),
+      ul,
+      h("p", { class: "hu-how", text: "To use it: download the Doctor On Demand app, or go to doctorondemand.com/humana-ma." }),
+      ext(h("a", { class: "hu-flyer", href: HUMANA_DOD_FLYER, title: "Open the full flyer" },
+        h("img", { src: HUMANA_DOD_FLYER, alt: "Humana's Doctor On Demand flyer", loading: "lazy" }))),
+      h("div", { class: "mc-acts", style: "margin-top:8px" },
+        ext(h("a", { class: "dv-plain", href: HUMANA_DOD, text: "doctorondemand.com/humana-ma" })),
+        ext(h("a", { class: "dv-plain", href: HUMANA_DOD_FLYER, text: "Open the flyer" }))));
   }
 
   // ---------------- Devoted provider search (kiosk: "is my doctor in network?") ----------------
