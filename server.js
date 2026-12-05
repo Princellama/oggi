@@ -331,7 +331,7 @@ app.get("/api/xteink/screens", requireAuth, wrap(async (req, res) => {
 }));
 app.get("/api/xteink/:kind.:ext", requireAuth, wrap(async (req, res) => {
   const { kind, ext } = req.params;
-  if (!["dashboard", "prospecting", "cpa", "quote", "book"].includes(kind) || !["png", "bmp"].includes(ext)) return res.status(404).end();
+  if (!["dashboard", "prospecting", "cpa", "quote", "book", "fit"].includes(kind) || !["png", "bmp"].includes(ext)) return res.status(404).end();
   const r = await fetch(`${XT_BASE}/${kind === "dashboard" ? "today" : kind}.${ext}`);
   if (!r.ok) return res.status(r.status).end();
   const buf = Buffer.from(await r.arrayBuffer());
