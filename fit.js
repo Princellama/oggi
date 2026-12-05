@@ -17,7 +17,7 @@ const DS = {
 const MEALS = ["Breakfast", "Lunch", "Dinner", "Snack", "Shake"];
 const HOWS = ["Plate", "Numbers", "Saved", "Claude"];
 const MACROS = { cal: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat", fiber: "Fiber", sugar: "Sugar", added: "Added sugar" };
-const SESSIONS = ["Full Body A", "Full Body B", "Full Body C", "Full Body D", "Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
+const SESSIONS = ["Kahala A", "Beach B", "Maltas", "Kahala C", "Beach D", "Full Body A", "Full Body B", "Full Body C", "Full Body D", "Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
 // The Daily Log habits /fit shows; Roger's checkout still owns the rest.
 const FIT_HABITS = ["Workout", "Walk", "Protein every meal", "No sugary drinks", "Veg at 2 meals", "Bed by 10"];
 

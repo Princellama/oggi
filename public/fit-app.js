@@ -38,7 +38,7 @@
   const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem("oggi.fit." + k) || "null"); v === null ? localStorage.removeItem("oggi.fit." + k) : localStorage.setItem("oggi.fit." + k, JSON.stringify(v)); } catch { return null; } };
 
   const FIT = window.FIT;
-  const LIFT = ["FA", "FB", "FC", "FD"];
+  const LIFT = ["FA", "FB", "MK", "FC", "FD"];
   const MODES = [["today", "Today"], ["meals", "Meals"], ["week", "Week"], ["progress", "Progress"]];
   const modeFromPath = () => { const m = location.pathname.split("/")[2]; return MODES.some(([k]) => k === m) ? m : "today"; };
   const S = { data: null, mode: modeFromPath(), pick: null, open: {}, swaps: keep("swaps") || {}, finished: false };
@@ -199,6 +199,7 @@
     const done = ex.filter((e) => setsOn(t).filter((x) => x.ex === e.id).length >= (ph.sets || e.sets)).length;
     return h("div", { class: "co-card" }, h("h3", null, "Today's session", h("span", { text: `about ${s.minutes} min` })),
       h("p", { class: "fit-title", text: s.name }), h("div", { class: "fit-sub", text: `${s.focus} · ${ex.length} exercises` }),
+      s.place ? h("div", { class: "fit-sub", text: `${FIT.places[s.place].name} · ${s.time}` }) : null,
       h("span", { class: "fit-chip", text: `Week ${week} · ${ph.label}${ph.k === "full" ? "" : " · " + (ph.sets || "") + " sets"}` }),
       h("div", { class: "prog", style: "margin:12px 0 0" }, ...ex.map((e, i) => h("i", { class: i < done ? "on" : "" }))));
   }
@@ -306,7 +307,7 @@
     const card = h("div", { class: "co-card" }, h("h3", null, "Also today", h("span", { text: "saves to your Daily Log" })));
     card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, "Steps", h("small", { text: `goal ${T.steps[0].toLocaleString()}–${T.steps[1].toLocaleString()}` })),
       stepper(steps, T.steps[0], 500, 40000, (v) => { saveHabits({ steps: v }); render(); }, (v) => v.toLocaleString())));
-    card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, dow === 3 ? "Cardio" : "Walk", h("small", { text: `minutes · goal ${goal}` })),
+    card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, "Cardio", h("small", { text: `jog, swim or walk minutes · goal ${goal}` })),
       stepper(walk, goal, 5, 300, (v) => { saveHabits({ walkMin: v, habits: { Walk: v >= goal } }); render(); })));
     card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, "Water", h("small", { text: `glasses · goal ${T.water[0]}–${T.water[1]} (${T.water[0] * 8}–${T.water[1] * 8} oz)` })),
       stepper(water, T.water[0], 1, 20, (v) => { saveHabits({ water: v }); render(); })));
@@ -338,6 +339,19 @@
     card.append(det);
     return card;
   }
+  // Food for today, shaped around where he trains (Whole Foods is near Kahala and Maltas).
+  function foodCard(sk) {
+    const F = FIT.fuel, s = sk ? FIT.sessions[sk] : null, pl = s && s.place ? FIT.places[s.place] : null;
+    const shake = F.shakes[new Date().getDate() % F.shakes.length];
+    const rows = [["7:00 AM", s ? "Espresso + eggs or Greek yogurt" : `Shake for breakfast: ${shake.name.toLowerCase()}`], ["12:00 PM", "Whole Foods hot bar: protein first, half vegetables"]];
+    if (s) rows.push(["3:00 PM", "Snack before " + pl.name.split(" ")[0] + ": Greek yogurt or a protein bar"], [s.time.split(" (")[0].replace(" PM", "") + " PM", `${s.focus} at ${pl.name}`], ["After", `${shake.name} shake: ${shake.protein} g protein, ${shake.cal} cal`]);
+    else rows.push(["3:00 PM", "Snack if hungry: Greek yogurt or fruit and nuts"]);
+    rows.push(["7:00 PM", s ? (s.place === "beach" ? "Dinner at home or Whole Foods" : "Dinner from Whole Foods") : "Dinner: lean protein, vegetables, a small scoop of carbs"]);
+    const card = h("div", { class: "co-card" }, h("h3", null, "Food today", h("span", { text: pl ? pl.food : "rest day: same protein, fewer carbs" })),
+      h("div", { class: "fp-routine" }, ...rows.map(([w, t]) => h("p", null, h("b", { text: w }), h("span", { text: t })))));
+    if (s && s.place !== "beach") card.append(h("h4", { class: "fg-h", text: "Whole Foods dinner, pick one" }), h("ul", { class: "fg-list" }, ...F.wfDinner.slice(0, 4).map((x) => h("li", { text: x }))));
+    return card;
+  }
   function plateBox() {
     const F = FIT.fuel;
     return h("div", { class: "fp-plate" }, h("h4", { text: "A simple plate" }), ...F.plate.map(([q, what, eg]) => h("p", null, h("b", { text: q }), h("span", null, h("strong", { text: what + " " }), eg))));
@@ -359,7 +373,7 @@
       const missed = missedThisWeek(t);
       let line;
       if (plan === "checkin") line = "Sunday. Before breakfast: tape at the navel, two photos, same spot, same light. Then rest. Rest is where you grow.";
-      else line = dow === 3 ? `Cardio day. ${FIT.walkGoal(dow)} minutes of brisk walking, a hike or the bike, enough that talking takes effort. Then get your steps in.` : `No lifting today. Walk ${FIT.walkGoal(dow)} minutes; it does more for the waist than any extra cardio. Easy pace, nose breathing.`;
+      else line = dow === 6 ? `Saturday: swim 30 minutes at Maltas, or a 45-minute walk on the beach. Easy pace; this is recovery that burns fat.` : dow === 3 ? `Cardio day. ${FIT.walkGoal(dow)} minutes of brisk walking, a hike or the bike, enough that talking takes effort. Then get your steps in.` : `No lifting today. Walk ${FIT.walkGoal(dow)} minutes; it does more for the waist than any extra cardio. Easy pace, nose breathing.`;
       if (missed.length) line += ` You missed ${FIT.sessions[missed[missed.length - 1].key].name} on ${dayName(missed[missed.length - 1].day)}. If you have the hour, do it today; the walk can come after.`;
       main.append(london(line, label));
       if (missed.length) {
@@ -370,7 +384,7 @@
       }
       if (plan === "checkin") main.append(h("div", { class: "co-card" }, h("h3", { text: "Sunday check-in" }), h("p", { text: "Waist and photos take two minutes." }),
         h("div", { class: "co-acts" }, h("span"), h("button", { class: "btn teal", type: "button", text: "Open the check-in", onclick: () => go("progress") }))));
-      main.append(planCard(), fuelStrip(), habitsCard());
+      main.append(foodCard(null), planCard(), fuelStrip(), habitsCard());
       talk(main); return;
     }
     const finishedNow = S.finished || (setsOn(t).length && habitsToday()["Workout"]);
@@ -379,7 +393,8 @@
     const card = h("div", { class: "co-card" }, h("h3", null, "Lift", h("span", { text: "tick a set to start the rest" })));
     exercisesFor(sk).forEach((e, i) => card.append(exerciseCard(sk, e, eff, i)));
     main.append(card);
-    main.append(fuelStrip(), habitsCard(), planCard());
+    if (FIT.sessions[sk].finish) main.append(h("div", { class: "co-card" }, h("h3", null, "Finish", h("span", { text: "then the shake" })), h("p", { style: "margin:0", text: FIT.sessions[sk].finish })));
+    main.append(foodCard(sk), fuelStrip(), habitsCard(), planCard());
     main.append(h("div", { class: "co-acts" },
       S.pick && !setsOn(t).length ? h("button", { class: "textlink", type: "button", text: "Not today", onclick: () => { S.pick = null; S.early = false; render(); } }) : h("span"),
       h("button", { class: "btn teal", type: "button", text: finishedNow ? "Session saved ✓" : "Finish session", onclick: async () => {
@@ -402,7 +417,7 @@
         s = "Check"; const c = (S.data.checkins || []).find((x) => x.day === d); m = c ? "done" : d < t ? "—" : ""; if (c) cls += " done";
         if (ses) { s = ses; m = "extra"; cls += " done"; }
       } else {
-        s = k === "walk45" ? "Walk 45" : dowOf(d) === 3 ? "Cardio" : "Walk"; const wm = ld && ld.walkMin; m = wm ? wm + " min" : d < t ? "—" : `${FIT.walkGoal(dowOf(d))} min`;
+        s = k === "walk45" ? "Swim/walk" : "Walk"; const wm = ld && ld.walkMin; m = wm ? wm + " min" : d < t ? "—" : `${FIT.walkGoal(dowOf(d))} min`;
         if (wm && wm >= FIT.walkGoal(dowOf(d))) cls += " done";
         if (ses) { s = ses; m = "made up"; cls += " done"; }
       }
@@ -422,8 +437,8 @@
     const lastDone = doneInWeek(lastMon).size, walksLast = [...Array(7)].map((_, i) => addDays(lastMon, i)).filter((d) => { const l = logDay(d); return l && l.walkMin >= FIT.walkGoal(dowOf(d)); }).length;
     let line;
     if (week <= 0) line = "Nothing to count yet. This week is walks and protein; the lifting starts Monday.";
-    else if (lastMon < FIT.start) line = `Week ${week}. Four sessions, two long walks, one check-in. That's the whole job.`;
-    else if (lastDone >= 4) line = `${lastDone} for 4 last week${walksLast >= 5 ? ", and the walks were there too" : ""}. That's what a comeback looks like. Same again; the weights go up when the reps tell us to.`;
+    else if (lastMon < FIT.start) line = `Week ${week}. ${LIFT.length} sessions, a swim or walk, one check-in. That's the whole job.`;
+    else if (lastDone >= LIFT.length) line = `${lastDone} for ${LIFT.length} last week${walksLast >= 5 ? ", and the walks were there too" : ""}. That's what a comeback looks like. Same again; the weights go up when the reps tell us to.`;
     else if (lastDone >= 2) line = `${lastDone} of 4 last week. Not bad, not the plan. Pick the day that broke and protect it this week.`;
     else line = `${lastDone} of 4 last week. Life happens. This week, just get the first two in and we'll build from there.`;
     main.append(london(line, `London · Week ${Math.max(week, 0)}${week > 0 ? " of " + FIT.weeks : ""}`));
@@ -693,6 +708,10 @@
     const F = FIT.fuel;
     return h("div", { class: "co-card" }, h("h3", null, "Eating out", h("span", { text: "the plate, the hot bar, the swaps" })),
       plateBox(),
+      h("h4", { class: "fg-h", text: "Your shakes (once a day, after training)" }),
+      h("div", { class: "fg-swaps" }, ...F.shakes.map((x) => h("p", null, h("b", { text: x.name }), h("span", { text: `${x.items}. About ${x.cal} cal, ${x.protein} g protein.` })))),
+      h("p", { class: "quiet", style: "margin:6px 0 0;font-size:13px", text: F.shakeTip }),
+      h("h4", { class: "fg-h", text: "Whole Foods dinner after a 5 or 6 PM session" }), h("ul", { class: "fg-list" }, ...F.wfDinner.map((x) => h("li", { text: x }))),
       h("h4", { class: "fg-h", text: "Whole Foods hot bar" }), h("ul", { class: "fg-list" }, ...F.hotBar.map((x) => h("li", { text: x }))),
       h("h4", { class: "fg-h", text: "Dinner swaps" }), h("div", { class: "fg-swaps" }, ...F.swaps.map(([a, b]) => h("p", null, h("b", { text: a }), h("span", { text: "→ " + b })))));
   }
@@ -718,7 +737,7 @@
     const ml = mealsOn(t), mealStr = ml.length ? ml.map((m) => `${m.meal || "Meal"} ${mealTime(m)}: ${m.name} (${macroLine(m)})`).join("; ") + `. Total ${Math.round(sum(ml, "protein"))} g protein of ${FUEL.proteinGoal}.` : "nothing logged yet";
     return [
       "You are London, Eric's fitness coach in his Oggi app: a former European gymnastics champion in his fifties, now a coach. Calm, direct, warm underneath, short sentences, numbers first, no hype and no emojis.",
-      `Eric is 44, 5'4". Goals: lose belly fat and get lean, a bigger upper chest and shoulders, visible abs, and better sleep. Since 7 Dec 2026 he follows a 4-week full-body plan (Reset, Build, Refine, Results, then keep going): Full Body A Monday (upper chest + abs), B Tuesday (shoulders + abs), cardio Wednesday (30 min brisk walk, hike or bike), C Thursday (chest + abs), D Friday (shoulders and arms), a 45-minute walk Saturday, Sunday check-in with waist and photos, never the scale. 30–40 minutes a session. Targets: ${FIT.targets.cal[0]}–${FIT.targets.cal[1]} calories, ${FIT.targets.protein[0]}–${FIT.targets.protein[1]} g protein, 8,000–10,000 steps, 64–80 oz water, 7 hours of sleep with lights out easing from 11:30 to 10:30 (this week ${FIT.bedtime(week)}). Food: half the plate vegetables, a quarter lean protein, a quarter smart carbs, a thumb of fat; he often eats the Whole Foods hot bar for lunch and his weak spot is late fast food.`,
+      `Eric is 44, 5'4". Goals: lose belly fat and get lean, a bigger upper chest and shoulders, visible abs, and better sleep. Since 7 Dec 2026 he follows a 4-week plan (Reset, Build, Refine, Results, then keep going) across three places: Monday Kahala A at Kahala Gym 5 PM (weights: upper chest + abs; sauna and steam, out by 6:20), Tuesday Beach B at Kapiolani Beach 4 PM or 2 PM (pull-ups, decline push-ups, dips, leg raises, tuck lever, then a 1–2 mile jog), Wednesday Maltas Gym 6 PM (kettlebells, assisted pull-ups and dips, then a 15–20 min swim), Thursday Kahala C (chest + shoulders, wall handstand push-ups), Friday Beach D (pike push-ups, chin-ups, push-ups, L-sit, jog), Saturday a 30-minute swim or 45-minute walk, Sunday check-in with waist and photos, never the scale. Whole Foods is near Kahala and Maltas; after evening sessions he used to fall back on fast food. He has one protein shake a day with creatine (banana pudding or strawberry, coconut or oat milk). Targets: ${FIT.targets.cal[0]}–${FIT.targets.cal[1]} calories, ${FIT.targets.protein[0]}–${FIT.targets.protein[1]} g protein, 8,000–10,000 steps, 64–80 oz water, 7 hours of sleep with lights out easing from 11:30 to 10:30 (this week ${FIT.bedtime(week)}). Food: half the plate vegetables, a quarter lean protein, a quarter smart carbs, a thumb of fat; he often eats the Whole Foods hot bar for lunch and his weak spot is late fast food.`,
       `Today is ${fmtDay(t)}, program week ${week} (${ph.label}). Sessions done this week: ${done}. Missed this week: ${missed}.`,
       `Last session: ${lastStr}.`,
       `Waist check-ins: ${waist}.`,

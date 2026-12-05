@@ -157,3 +157,7 @@ npm run dev        # demo data, no Notion, no sign-in, http://localhost:8080
 ## Deploy
 
 Same pattern as JIRO and Dolce: Railway web service from GitHub `Princellama/oggi`, custom domain `oggi.princellama.com` via a GoDaddy CNAME plus Railway's TXT verify record.
+
+
+### Fit by place (Dec 2026)
+Mon Kahala A (Kahala Gym 5 PM, sauna/steam by 6:20) · Tue Beach B (Kapiolani 4 PM or 2 PM, jog after) · Wed Maltas (6 PM, kettlebells, assisted bars, swim) · Thu Kahala C · Fri Beach D · Sat swim or walk · Sun check-in. `FIT.places`, `fuel.shakes` and `fuel.wfDinner` drive the "Food today" card; bodyweight moves log 0 lb, holds log seconds as reps.

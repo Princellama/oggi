@@ -779,7 +779,7 @@ app.get(["/libri", "/libri/", "/libri/:id"], (req, res) => {
 // ---------- /fit (London) ----------
 // Eric's training: one Workout Log row per set, a Sunday check-in (waist, photos taken, never weight),
 // and the fitness habits on the Daily Log row Roger also reads. The program is public/fit-data.js.
-const FIT_SESSIONS = ["Full Body A", "Full Body B", "Full Body C", "Full Body D", "Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
+const FIT_SESSIONS = ["Kahala A", "Beach B", "Maltas", "Kahala C", "Beach D", "Full Body A", "Full Body B", "Full Body C", "Full Body D", "Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
 const FIT_HABITS = ["Workout", "Walk", "Protein every meal", "No sugary drinks", "Veg at 2 meals", "Bed by 10"];
 const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
 const num = (v, lo, hi) => { if (v === "" || v == null) return null; const x = Number(v); if (!Number.isFinite(x)) throw bad("number"); return Math.max(lo, Math.min(hi, x)); };

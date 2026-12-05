@@ -12,8 +12,10 @@ function seed(today) {
   const base = { "incline-db-press": 40, "chest-supported-row": 55, "lat-pulldown": 100, "seated-db-press": 30, "lateral-raise": 12.5, "cable-curl": 35, "triceps-pushdown": 45,
     squat: 135, rdl: 115, "leg-press": 230, "lying-leg-curl": 70, "standing-calf": 120, "cable-crunch": 60,
     pullup: -50, "bench-press": 135, "seated-cable-row": 100, "cable-lateral": 10, "rear-delt-fly": 60, "incline-db-curl": 20, "overhead-triceps": 40,
-    "hip-thrust": 135, bulgarian: 25, "seated-leg-curl": 70, "leg-extension": 80, "seated-calf": 70, "hanging-knee-raise": 0, "low-to-high-fly": 20, "dead-bug": 0, "arnold-press": 25, "lean-away-lateral": 10 };
-  const order = ["FA", "FB", null, "FC", "FD", null, null];
+    "hip-thrust": 135, bulgarian: 25, "seated-leg-curl": 70, "leg-extension": 80, "seated-calf": 70, "hanging-knee-raise": 0, "low-to-high-fly": 20, "dead-bug": 0, "arnold-press": 25, "lean-away-lateral": 10,
+    "decline-pushup": 0, "bar-dip": 0, "hanging-leg-raise": 0, "tuck-front-lever": 0, "pike-pushup": 0, chinup: 0, pushup: 0, "l-sit": 0,
+    "kb-swing": 35, "kb-goblet": 35, "maltas-assisted-pullup": -40, "assisted-dip": -40, "kb-press": 26, "wall-hspu": 0 };
+  const order = ["FA", "FB", "MK", "FC", "FD", null, null];
   for (let w = 0; w < 3; w++) for (let i = 0; i < 7; i++) {
     const day = add(start, w * 7 + i); if (day >= today) break;
     const sk = order[i]; const walk = i === 5 ? 50 : 30 + ((w + i) % 3) * 6;
