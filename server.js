@@ -25,6 +25,7 @@ const jwstore = DEMO ? require("./jw-demo") : require("./jw");
 const libri = DEMO ? require("./libri-demo") : require("./libri");
 const coinstore = DEMO ? require("./coin-demo") : require("./coin");
 const techstack = DEMO ? require("./techstack-demo") : require("./techstack");
+const ce = DEMO ? require("./ce-demo") : require("./ce");
 
 const PORT = process.env.PORT || 8080;
 const SECRET = process.env.SESSION_SECRET || (DEMO ? "demo-secret" : null);
@@ -724,6 +725,18 @@ app.post("/api/coach", requireAuth, wrap(async (req, res) => {
 app.get(["/coach", "/coach/*"], (req, res) => {
   res.set("Cache-Control", "no-cache");
   res.sendFile(path.join(__dirname, "public", "coach.html"));
+});
+
+// ---------- /ce ----------
+// Continuing education and license renewals for Eric, Virgilio and Eden, from the CE Tracker table in Notion.
+app.get("/api/ce", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await ce.list()); }));
+app.post("/api/ce/:id", requireAuth, wrap(async (req, res) => {
+  if (!/^[0-9a-z-]{2,40}$/i.test(req.params.id)) throw bad("id");
+  res.json(await ce.update(req.params.id, req.body || {}));
+}));
+app.get(["/ce", "/ce/"], (req, res) => {
+  res.set("Cache-Control", "no-cache");
+  res.sendFile(path.join(__dirname, "public", "ce.html"));
 });
 
 // ---------- /techstack ----------
