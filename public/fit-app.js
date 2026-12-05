@@ -339,17 +339,18 @@
     card.append(det);
     return card;
   }
-  // Food for today, shaped around where he trains (Whole Foods is near Kahala and Maltas).
+  // Food for today, shaped around his day: Whole Foods for lunch on weekdays, dinner wherever he ends up.
   function foodCard(sk) {
     const F = FIT.fuel, s = sk ? FIT.sessions[sk] : null, pl = s && s.place ? FIT.places[s.place] : null;
     const shake = F.shakes[new Date().getDate() % F.shakes.length];
-    const rows = [["7:00 AM", s ? "Espresso + eggs or Greek yogurt" : `Shake for breakfast: ${shake.name.toLowerCase()}`], ["12:00 PM", "Whole Foods hot bar: protein first, half vegetables"]];
+    const rows = [["7:00 AM", s ? "Espresso + eggs or Greek yogurt" : `Shake for breakfast: ${shake.name.toLowerCase()}`], ["12:00 PM", dowOf(today()) % 6 ? "Lunch at Whole Foods: protein first, half vegetables" : "Lunch: lean protein, vegetables, a small scoop of carbs"]];
     if (s) rows.push(["3:00 PM", "Snack before " + pl.name.split(" ")[0] + ": Greek yogurt or a protein bar"], [s.time.split(" (")[0].replace(" PM", "") + " PM", `${s.focus} at ${pl.name}`], ["After", `${shake.name} shake: ${shake.protein} g protein, ${shake.cal} cal`]);
     else rows.push(["3:00 PM", "Snack if hungry: Greek yogurt or fruit and nuts"]);
-    rows.push(["7:00 PM", s ? (s.place === "beach" ? "Dinner at home or Whole Foods" : "Dinner from Whole Foods") : "Dinner: lean protein, vegetables, a small scoop of carbs"]);
+    rows.push(["Evening", dowOf(today()) === 5 ? "Friday night: home or out, order protein first, go easy on rice and drinks" : "Dinner wherever you are: protein first, vegetables, small carbs"]);
     const card = h("div", { class: "co-card" }, h("h3", null, "Food today", h("span", { text: pl ? pl.food : "rest day: same protein, fewer carbs" })),
       h("div", { class: "fp-routine" }, ...rows.map(([w, t]) => h("p", null, h("b", { text: w }), h("span", { text: t })))));
-    if (s && s.place !== "beach") card.append(h("h4", { class: "fg-h", text: "Whole Foods dinner, pick one" }), h("ul", { class: "fg-list" }, ...F.wfDinner.slice(0, 4).map((x) => h("li", { text: x }))));
+    if (dowOf(today()) % 6) card.append(h("h4", { class: "fg-h", text: "Whole Foods lunch, pick one" }), h("ul", { class: "fg-list" }, ...F.wfLunch.slice(0, 4).map((x) => h("li", { text: x }))));
+    card.append(h("h4", { class: "fg-h", text: "Dinner, wherever you are" }), h("ul", { class: "fg-list" }, ...F.dinner.map((x) => h("li", { text: x }))));
     return card;
   }
   function plateBox() {
@@ -711,7 +712,8 @@
       h("h4", { class: "fg-h", text: "Your shakes (once a day, after training)" }),
       h("div", { class: "fg-swaps" }, ...F.shakes.map((x) => h("p", null, h("b", { text: x.name }), h("span", { text: `${x.items}. About ${x.cal} cal, ${x.protein} g protein.` })))),
       h("p", { class: "quiet", style: "margin:6px 0 0;font-size:13px", text: F.shakeTip }),
-      h("h4", { class: "fg-h", text: "Whole Foods dinner after a 5 or 6 PM session" }), h("ul", { class: "fg-list" }, ...F.wfDinner.map((x) => h("li", { text: x }))),
+      h("h4", { class: "fg-h", text: "Whole Foods lunch" }), h("ul", { class: "fg-list" }, ...F.wfLunch.map((x) => h("li", { text: x }))),
+      h("h4", { class: "fg-h", text: "Dinner, wherever you are" }), h("ul", { class: "fg-list" }, ...F.dinner.map((x) => h("li", { text: x }))),
       h("h4", { class: "fg-h", text: "Whole Foods hot bar" }), h("ul", { class: "fg-list" }, ...F.hotBar.map((x) => h("li", { text: x }))),
       h("h4", { class: "fg-h", text: "Dinner swaps" }), h("div", { class: "fg-swaps" }, ...F.swaps.map(([a, b]) => h("p", null, h("b", { text: a }), h("span", { text: "→ " + b })))));
   }

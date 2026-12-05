@@ -19,9 +19,9 @@
     schedule: { 1: "FA", 2: "FB", 3: "MK", 4: "FC", 5: "FD", 6: "walk45", 0: "checkin" },
     walkGoal: (dow) => (dow === 6 ? 45 : 30),
     places: {
-      kahala: { name: "Kahala Gym", food: "Whole Foods is on the way: hot bar or grab-and-go before 7." },
-      beach: { name: "Kapiolani Beach", food: "Eat the 3:00 snack before you go; dinner at home or Whole Foods." },
-      maltas: { name: "Maltas Gym", food: "Buy dinner at Whole Foods before the 6:00 session, so fast food never comes up." },
+      kahala: { name: "Kahala Gym", food: "Lunch at Whole Foods; dinner after the gym, protein first." },
+      beach: { name: "Kapiolani Beach", food: "Lunch at Whole Foods, the 3:00 snack before you go, dinner after." },
+      maltas: { name: "Maltas Gym", food: "Lunch at Whole Foods; keep the backup snack in the car for after the 6:00 session." },
     },
     // Daily targets (Eric chose ChatGPT's numbers on 4 Dec 2026). Calories are a range, not a rule.
     targets: {
@@ -51,13 +51,21 @@
         { name: "Strawberry", items: "1 scoop vanilla or strawberry protein, 1 cup unsweetened coconut milk, ¾ cup frozen strawberries, ½ cup nonfat Greek yogurt, 5 g creatine, ice", cal: 270, protein: 39 },
       ],
       shakeTip: "Unsweetened coconut milk is about 45 calories a cup; oat milk is about 120 and has added sugar. Half a banana, not a whole one.",
-      // Whole Foods (near Kahala and Maltas): dinner after an evening session instead of fast food.
-      wfDinner: [
+      // Whole Foods is where Eric eats lunch on weekdays (he is near one during the day, 4 Dec 2026). Picks for that box.
+      wfLunch: [
         "Quarter rotisserie chicken + a bagged salad kit or steamed vegetables",
         "Hot bar: salmon or chicken, two scoops of roasted vegetables, one small scoop of rice",
         "Poke from the seafood counter over greens, half rice",
         "Sushi: sashimi or a salmon-avocado roll with edamame",
         "Backup in the car: Greek yogurt cup, hard-boiled eggs, a protein bar",
+      ],
+      // Dinner is wherever he is: home, out with friends, or late after the gym. Protein first, light on carbs at night.
+      dinner: [
+        "Home: 3 eggs or a palm of chicken or fish, a big pile of vegetables",
+        "Rotisserie chicken (half the breast and a leg) with a salad kit",
+        "Out: grilled fish or chicken plate, extra vegetables, half the rice",
+        "Poke or sashimi over greens, skip the extra sauce",
+        "Late or not hungry: Greek yogurt or a shake, then bed",
       ],
       swaps: [["Panda Express", "Grilled teriyaki chicken, extra veg, half rice"], ["Jack in the Box", "Grilled chicken sandwich, no mayo, side salad"], ["Late fast food", "Rotisserie chicken and a salad, or a poke bowl"], ["Heavy takeout", "Ahi, salmon or chicken plate with veggies"]],
       // one hand-size portion, roughly: palm of protein, fist of veg, cupped hand of carbs, thumb of fat
@@ -72,11 +80,11 @@
     routine: [
       ["Wake", "16–20 oz water, 5-minute stretch"],
       ["7:00 AM", "Breakfast: espresso + eggs or Greek yogurt (about 30 g protein)"],
-      ["12:00 PM", "Lunch: Whole Foods hot bar, protein first, half the box vegetables"],
+      ["12:00 PM", "Lunch at Whole Foods: hot bar, protein first, half the box vegetables"],
       ["3:00 PM", "Snack before training: Greek yogurt, a protein bar, or fruit and nuts"],
       ["4–6 PM", "Train: beach at 4 (or 2 with the sun), Kahala at 5, Maltas at 6"],
       ["After", "Protein shake with creatine, right after the session"],
-      ["7:00 PM", "Dinner from Whole Foods, not the drive-thru"],
+      ["Evening", "Dinner wherever you are: protein first, vegetables, small carbs. Not the drive-thru"],
       ["Wind-down", "No heavy food, phone away, read"],
       ["Lights out", "7 hours"],
     ],
