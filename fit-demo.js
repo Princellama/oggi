@@ -12,13 +12,13 @@ function seed(today) {
   const base = { "incline-db-press": 40, "chest-supported-row": 55, "lat-pulldown": 100, "seated-db-press": 30, "lateral-raise": 12.5, "cable-curl": 35, "triceps-pushdown": 45,
     squat: 135, rdl: 115, "leg-press": 230, "lying-leg-curl": 70, "standing-calf": 120, "cable-crunch": 60,
     pullup: -50, "bench-press": 135, "seated-cable-row": 100, "cable-lateral": 10, "rear-delt-fly": 60, "incline-db-curl": 20, "overhead-triceps": 40,
-    "hip-thrust": 135, bulgarian: 25, "seated-leg-curl": 70, "leg-extension": 80, "seated-calf": 70, "hanging-knee-raise": 0 };
-  const order = ["UA", "LA", null, "UB", "LB", null, null];
+    "hip-thrust": 135, bulgarian: 25, "seated-leg-curl": 70, "leg-extension": 80, "seated-calf": 70, "hanging-knee-raise": 0, "low-to-high-fly": 20, "dead-bug": 0, "arnold-press": 25, "lean-away-lateral": 10 };
+  const order = ["FA", "FB", null, "FC", "FD", null, null];
   for (let w = 0; w < 3; w++) for (let i = 0; i < 7; i++) {
     const day = add(start, w * 7 + i); if (day >= today) break;
     const sk = order[i]; const walk = i === 5 ? 50 : 30 + ((w + i) % 3) * 6;
-    logDays[day] = { day, habits: { Workout: !!sk, Walk: true, "Protein every meal": (w + i) % 4 !== 0, "No sugary drinks": true, "Veg at 2 meals": i % 2 === 0, "Bed by 10": i % 3 !== 0 }, water: 7, walkMin: walk };
-    if (!sk || (w === 1 && sk === "UB")) continue;   // one missed session, so the make-up offer shows
+    logDays[day] = { day, habits: { Workout: !!sk, Walk: true, "Protein every meal": (w + i) % 4 !== 0, "No sugary drinks": true, "Veg at 2 meals": i % 2 === 0, "Bed by 10": i % 3 !== 0 }, water: 7, walkMin: walk, steps: 6500 + ((w + i) % 4) * 900 };
+    if (!sk || (w === 1 && sk === "FC")) continue;   // one missed session, so the make-up offer shows
     const week = w + 1, ph = FIT.phase(week);
     for (const e of FIT.sessions[sk].ex) {
       const ns = ph.sets || e.sets, wgt = base[e.id] + (week >= 2 ? e.inc : 0) + (week >= 3 ? e.inc : 0) * 0;
@@ -64,7 +64,7 @@ async function saveCheckin(day, f) {
 async function saveHabits(today, f) {
   const d = logDays[today] || (logDays[today] = { day: today, habits: {}, water: null, walkMin: null });
   if (f.habits) Object.assign(d.habits, f.habits);
-  if ("water" in f) d.water = f.water; if ("walkMin" in f) d.walkMin = f.walkMin;
+  if ("water" in f) d.water = f.water; if ("walkMin" in f) d.walkMin = f.walkMin; if ("steps" in f) d.steps = f.steps;
   return d;
 }
 async function addMeal(f) { const m = { id: "m" + ++n, ...f }; meals.push(m); return m; }

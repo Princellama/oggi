@@ -779,7 +779,7 @@ app.get(["/libri", "/libri/", "/libri/:id"], (req, res) => {
 // ---------- /fit (London) ----------
 // Eric's training: one Workout Log row per set, a Sunday check-in (waist, photos taken, never weight),
 // and the fitness habits on the Daily Log row Roger also reads. The program is public/fit-data.js.
-const FIT_SESSIONS = ["Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
+const FIT_SESSIONS = ["Full Body A", "Full Body B", "Full Body C", "Full Body D", "Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
 const FIT_HABITS = ["Workout", "Walk", "Protein every meal", "No sugary drinks", "Veg at 2 meals", "Bed by 10"];
 const isoDay = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || "")) ? String(v) : null);
 const num = (v, lo, hi) => { if (v === "" || v == null) return null; const x = Number(v); if (!Number.isFinite(x)) throw bad("number"); return Math.max(lo, Math.min(hi, x)); };
@@ -815,6 +815,7 @@ app.post("/api/fit/habits", requireAuth, wrap(async (req, res) => {
   if (b.habits && typeof b.habits === "object") { f.habits = {}; for (const h of FIT_HABITS) if (h in b.habits) f.habits[h] = !!b.habits[h]; }
   if ("water" in b) f.water = num(b.water, 0, 20);
   if ("walkMin" in b) f.walkMin = num(b.walkMin, 0, 600);
+  if ("steps" in b) f.steps = num(b.steps, 0, 100000);
   res.json(await fitstore.saveHabits(localDate(req), f));
 }));
 // Meals: one Fuel Log row each, with London's note written by the page and stored beside it.

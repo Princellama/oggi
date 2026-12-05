@@ -21,7 +21,7 @@ function toDay(pg) {
   const p = pg.properties, out = { id: pg.id, day: read(p["Day"]), habits: {} };
   for (const [k, name] of Object.entries(TEXT)) out[k] = read(p[name]) || "";
   for (const h of HABITS) out.habits[h] = read(p[h]) || false;
-  out.water = read(p["Water glasses"]); out.walkMin = read(p["Walk minutes"]); out.mood = read(p["Mood"]);
+  out.water = read(p["Water glasses"]); out.walkMin = read(p["Walk minutes"]); out.steps = read(p["Steps"]); out.mood = read(p["Mood"]);
   out.rogerMorning = read(p["Roger morning"]) || ""; out.rogerPick = read(p["Roger pick"]) || "";
   out.rogerAfternoon = read(p["Roger afternoon"]) || "";
   out.checkedOut = read(p["Checked out"]) || false;
@@ -75,6 +75,7 @@ async function save(today, f) {
   if (f.habits) for (const h of HABITS) if (h in f.habits) props[h] = { checkbox: !!f.habits[h] };
   if ("walkMin" in f) props["Walk minutes"] = { number: f.walkMin == null || f.walkMin === "" ? null : Number(f.walkMin) };
   if ("water" in f) props["Water glasses"] = { number: f.water == null || f.water === "" ? null : Number(f.water) };
+  if ("steps" in f) props["Steps"] = { number: f.steps == null || f.steps === "" ? null : Number(f.steps) };
   if ("mood" in f) props["Mood"] = { select: f.mood ? { name: f.mood } : null };
   if ("checkedOut" in f) props["Checked out"] = { checkbox: !!f.checkedOut };
   const existing = await findDay(today);

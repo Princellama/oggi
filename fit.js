@@ -17,7 +17,7 @@ const DS = {
 const MEALS = ["Breakfast", "Lunch", "Dinner", "Snack", "Shake"];
 const HOWS = ["Plate", "Numbers", "Saved", "Claude"];
 const MACROS = { cal: "Calories", protein: "Protein", carbs: "Carbs", fat: "Fat", fiber: "Fiber", sugar: "Sugar", added: "Added sugar" };
-const SESSIONS = ["Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
+const SESSIONS = ["Full Body A", "Full Body B", "Full Body C", "Full Body D", "Upper A", "Lower A", "Upper B", "Lower B", "Extra"];
 // The Daily Log habits /fit shows; Roger's checkout still owns the rest.
 const FIT_HABITS = ["Workout", "Walk", "Protein every meal", "No sugary drinks", "Veg at 2 meals", "Bed by 10"];
 
@@ -47,7 +47,7 @@ function toMeal(pg) {
 function toLogDay(pg) {
   const p = pg.properties, habits = {};
   for (const h of FIT_HABITS) habits[h] = read(p[h]) || false;
-  return { day: read(p["Day"]) || "", habits, water: read(p["Water glasses"]), walkMin: read(p["Walk minutes"]) };
+  return { day: read(p["Day"]) || "", habits, water: read(p["Water glasses"]), walkMin: read(p["Walk minutes"]), steps: read(p["Steps"]) };
 }
 
 async function getAll(today) {

@@ -38,7 +38,7 @@
   const keep = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem("oggi.fit." + k) || "null"); v === null ? localStorage.removeItem("oggi.fit." + k) : localStorage.setItem("oggi.fit." + k, JSON.stringify(v)); } catch { return null; } };
 
   const FIT = window.FIT;
-  const LIFT = ["UA", "LA", "UB", "LB"];
+  const LIFT = ["FA", "FB", "FC", "FD"];
   const MODES = [["today", "Today"], ["meals", "Meals"], ["week", "Week"], ["progress", "Progress"]];
   const modeFromPath = () => { const m = location.pathname.split("/")[2]; return MODES.some(([k]) => k === m) ? m : "today"; };
   const S = { data: null, mode: modeFromPath(), pick: null, open: {}, swaps: keep("swaps") || {}, finished: false };
@@ -131,6 +131,7 @@
     S.draftHabits = { ...(S.draftHabits || {}), ...(fields.habits || {}) };
     if ("water" in fields) S.draftWater = fields.water;
     if ("walkMin" in fields) S.draftWalk = fields.walkMin;
+    if ("steps" in fields) S.draftSteps = fields.steps;
     clearTimeout(habitTimer);
     S.pendingHabits = { ...(S.pendingHabits || {}), ...fields, habits: { ...((S.pendingHabits || {}).habits || {}), ...(fields.habits || {}) } };
     habitTimer = setTimeout(async () => {
@@ -183,11 +184,11 @@
   function greeting(sk, ph, week) {
     const t = today(), hr = new Date().getHours(), s = FIT.sessions[sk];
     const logged = setsOn(t).length, gap = daysSinceLast(), streak = sessionStreak();
-    if (logged) return `${s.name} under way. Keep the rests honest: two and a half minutes on the big lifts, a minute and a quarter on the small ones.`;
+    if (logged) return `${s.name} under way. Keep the rests honest: two minutes on the big lifts, one on the small ones. In and out in forty.`;
     let line;
-    if (ph.k === "ramp") line = `${s.name} today. Week ${week}: two sets of each, and stop with three reps left in you. We are building the habit, not testing you.`;
+    if (ph.k === "ramp") line = `${s.name} today. Week ${week}: two sets of each, and stop with three reps left in you. Week one is the reset: we are building the habit, not testing you.`;
     else if (ph.k === "deload") line = `Lighter week. ${s.name}, two sets, about ten per cent off, nothing grinding. This is where the last five weeks settle in.`;
-    else line = `${s.name} today, week ${week}. Full sets now; stop with one or two left. ${s.focus} first, while you're fresh.`;
+    else line = `${s.name} today, week ${week}. ${(FIT.phases[week] || {}).line || "Full sets; stop with one or two left."} ${s.focus} today.`;
     if (gap != null && gap > 6) line += ` It's been ${gap} days. No guilt. We start where you are, a little lighter if you need it.`;
     else if (streak >= 4) line += ` That's ${streak} sessions in a row. Protect it.`;
     if (hr >= 19) line += " Late now. If it doesn't happen tonight, we move it to tomorrow; no harm done.";
@@ -293,21 +294,24 @@
     return null;
   }
   function habitsCard() {
-    const t = today(), dow = dowOf(t), hb = habitsToday(), td = S.data.today || {};
+    const t = today(), dow = dowOf(t), hb = habitsToday(), td = S.data.today || {}, T = FIT.targets, week = FIT.weekOf(t);
     const walk = S.draftWalk != null ? S.draftWalk : td.walkMin || 0, water = S.draftWater != null ? S.draftWater : td.water || 0, goal = FIT.walkGoal(dow);
-    const stepper = (val, goalN, step, max, onSet) => {
-      const out = h("output", { class: val >= goalN ? "met" : "", text: String(val) });
+    const steps = S.draftSteps != null ? S.draftSteps : td.steps || 0;
+    const stepper = (val, goalN, step, max, onSet, fmt) => {
+      const out = h("output", { class: val >= goalN ? "met" : "", text: fmt ? fmt(val) : String(val) });
       return h("div", { class: "step-n" },
         h("button", { type: "button", "aria-label": "Less", text: "−", onclick: () => onSet(Math.max(0, val - step)) }), out,
         h("button", { type: "button", "aria-label": "More", text: "+", onclick: () => onSet(Math.min(max, val + step)) }));
     };
     const card = h("div", { class: "co-card" }, h("h3", null, "Also today", h("span", { text: "saves to your Daily Log" })));
-    card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, "Walk", h("small", { text: `minutes · goal ${goal}` })),
+    card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, "Steps", h("small", { text: `goal ${T.steps[0].toLocaleString()}–${T.steps[1].toLocaleString()}` })),
+      stepper(steps, T.steps[0], 500, 40000, (v) => { saveHabits({ steps: v }); render(); }, (v) => v.toLocaleString())));
+    card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, dow === 3 ? "Cardio" : "Walk", h("small", { text: `minutes · goal ${goal}` })),
       stepper(walk, goal, 5, 300, (v) => { saveHabits({ walkMin: v, habits: { Walk: v >= goal } }); render(); })));
-    card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, "Water", h("small", { text: "glasses · goal 8" })),
-      stepper(water, 8, 1, 20, (v) => { saveHabits({ water: v }); render(); })));
+    card.append(h("div", { class: "fh-row" }, h("span", { class: "lab" }, "Water", h("small", { text: `glasses · goal ${T.water[0]}–${T.water[1]} (${T.water[0] * 8}–${T.water[1] * 8} oz)` })),
+      stepper(water, T.water[0], 1, 20, (v) => { saveHabits({ water: v }); render(); })));
     const grid = h("div", { class: "habits", style: "margin-top:12px" });
-    for (const [k, label] of [["Protein every meal", "Protein every meal"], ["No sugary drinks", "No sugary drinks"], ["Veg at 2 meals", "Veg at 2 meals"], ["Bed by 10", "Bed by 10"]]) {
+    for (const [k, label] of [["Protein every meal", "Protein every meal"], ["No sugary drinks", "No sugary drinks"], ["Veg at 2 meals", "Veg at 2 meals"], ["Bed by 10", `Lights out by ${FIT.bedtime(week)}`]]) {
       const cb = h("input", { type: "checkbox" }); cb.checked = !!hb[k];
       cb.onchange = () => saveHabits({ habits: { [k]: cb.checked } });
       grid.append(h("label", null, cb, label));
@@ -315,16 +319,39 @@
     card.append(grid);
     return card;
   }
+  // The plan at a glance: the four weeks, today's targets, the plate and the day's rhythm.
+  function planCard() {
+    const t = today(), week = FIT.weekOf(t), T = FIT.targets, bed = FIT.bedtime(week);
+    const path = h("div", { class: "fp-path" }, ...[1, 2, 3, 4].map((w) => h("div", { class: "fp-step" + (w === week ? " on" : w < week ? " done" : "") },
+      h("b", { text: `Week ${w}` }), h("span", { text: FIT.phases[w].name }))));
+    const tg = (big, small) => h("div", { class: "ft-c" }, h("b", { text: big }), h("span", { text: small }));
+    const card = h("div", { class: "co-card fplan" }, h("h3", null, "The plan", h("span", { text: week <= 0 ? `starts ${fmtDay(FIT.start)}` : week > FIT.weeks ? "keep going" : `week ${week} of 4` })), path,
+      h("p", { class: "fp-line", text: week <= 0 ? "Week 1 starts Monday. Until then: steps, protein, and lights out by " + FIT.bedtime(0) + "." : week > FIT.weeks ? "Four weeks done. Same plan; the weights keep going up." : FIT.phases[week].line }),
+      h("div", { class: "ft-grid", style: "margin-top:12px" }, tg(`${T.cal[0].toLocaleString()}–${T.cal[1].toLocaleString()}`, "calories"), tg(`${T.protein[0]}–${T.protein[1]} g`, "protein"),
+        tg(`${T.steps[0] / 1000}–${T.steps[1] / 1000}k`, "steps"), tg(`${T.water[0] * 8}–${T.water[1] * 8} oz`, "water"), tg(`${bed}`, `lights out · ${T.sleepHours} h`)));
+    const det = h("details", { class: "fp-more" }, h("summary", { text: "The day and the plate" }));
+    const routine = h("div", { class: "fp-routine" }, ...FIT.routine.map(([when, what]) => {
+      const w = when === "Wind-down" ? `${FIT.windDown(week)} PM` : when === "Lights out" ? `${bed} PM` : when === "Wake" ? `${T.wake} AM` : when;
+      return h("p", null, h("b", { text: w }), h("span", { text: (when === "Wake" || when === "Wind-down" || when === "Lights out" ? when + ": " : "") + what }));
+    }));
+    det.append(routine, plateBox());
+    card.append(det);
+    return card;
+  }
+  function plateBox() {
+    const F = FIT.fuel;
+    return h("div", { class: "fp-plate" }, h("h4", { text: "A simple plate" }), ...F.plate.map(([q, what, eg]) => h("p", null, h("b", { text: q }), h("span", null, h("strong", { text: what + " " }), eg))));
+  }
   function today_(main) {
     const t = today(), week = FIT.weekOf(t), ph = FIT.phase(week), dow = dowOf(t), sk = todaysKey(), plan = FIT.schedule[dow];
     const label = "London · " + fmtDay(t);
     if (week <= 0 && !S.early) {
       const days = Math.round((new Date(FIT.start + "T12:00:00") - new Date(t + "T12:00:00")) / 86400000);
-      main.append(london(`Welcome back, Eric. This week is the reset: walk every day, protein at every meal, eight glasses of water, no sugary drinks. Most of what the cruise put on is water and salt, and it leaves on its own. We lift ${days <= 1 ? "tomorrow" : "on Monday"}: Upper A, two easy sets of everything.`, label));
-      main.append(fuelStrip(), habitsCard());
-      const prev = h("div", { class: "co-card" }, h("h3", null, "Monday · Upper A", h("span", { text: "preview" })));
-      for (const e of FIT.sessions.UA.ex) prev.append(h("p", { style: "margin:0 0 6px" }, h("b", { text: e.name }), h("span", { class: "fit-sub", text: ` · 2 × ${e.lo}–${e.hi}` })));
-      prev.append(h("div", { class: "co-acts" }, h("span", { class: "quiet", text: "Itching to start?" }), h("button", { class: "btn ghost small", type: "button", text: "Train today anyway", onclick: () => { S.pick = "UA"; S.early = true; render(); } })));
+      main.append(london(`New plan, Eric: lean, a bigger upper chest and shoulders, abs, and better sleep. Four full-body sessions a week, forty minutes each, chest and shoulders in every one. Until it starts: 8,000 steps, protein at every meal, lights out by ${FIT.bedtime(0)}. We lift ${days <= 1 ? "tomorrow" : "on Monday"}: Full Body A, two easy sets of everything.`, label));
+      main.append(planCard(), fuelStrip(), habitsCard());
+      const prev = h("div", { class: "co-card" }, h("h3", null, "Monday · Full Body A", h("span", { text: "preview" })));
+      for (const e of FIT.sessions.FA.ex) prev.append(h("p", { style: "margin:0 0 6px" }, h("b", { text: e.name }), h("span", { class: "fit-sub", text: ` · 2 × ${e.lo}–${e.hi}` })));
+      prev.append(h("div", { class: "co-acts" }, h("span", { class: "quiet", text: "Itching to start?" }), h("button", { class: "btn ghost small", type: "button", text: "Train today anyway", onclick: () => { S.pick = "FA"; S.early = true; render(); } })));
       main.append(prev); talk(main); return;
     }
     const eff = week <= 0 ? FIT.phase(1) : ph;
@@ -332,7 +359,7 @@
       const missed = missedThisWeek(t);
       let line;
       if (plan === "checkin") line = "Sunday. Before breakfast: tape at the navel, two photos, same spot, same light. Then rest. Rest is where you grow.";
-      else line = `No lifting today. Walk ${FIT.walkGoal(dow)} minutes; it does more for the waist than any extra cardio. Easy pace, nose breathing.`;
+      else line = dow === 3 ? `Cardio day. ${FIT.walkGoal(dow)} minutes of brisk walking, a hike or the bike, enough that talking takes effort. Then get your steps in.` : `No lifting today. Walk ${FIT.walkGoal(dow)} minutes; it does more for the waist than any extra cardio. Easy pace, nose breathing.`;
       if (missed.length) line += ` You missed ${FIT.sessions[missed[missed.length - 1].key].name} on ${dayName(missed[missed.length - 1].day)}. If you have the hour, do it today; the walk can come after.`;
       main.append(london(line, label));
       if (missed.length) {
@@ -343,7 +370,7 @@
       }
       if (plan === "checkin") main.append(h("div", { class: "co-card" }, h("h3", { text: "Sunday check-in" }), h("p", { text: "Waist and photos take two minutes." }),
         h("div", { class: "co-acts" }, h("span"), h("button", { class: "btn teal", type: "button", text: "Open the check-in", onclick: () => go("progress") }))));
-      main.append(fuelStrip(), habitsCard());
+      main.append(planCard(), fuelStrip(), habitsCard());
       talk(main); return;
     }
     const finishedNow = S.finished || (setsOn(t).length && habitsToday()["Workout"]);
@@ -352,7 +379,7 @@
     const card = h("div", { class: "co-card" }, h("h3", null, "Lift", h("span", { text: "tick a set to start the rest" })));
     exercisesFor(sk).forEach((e, i) => card.append(exerciseCard(sk, e, eff, i)));
     main.append(card);
-    main.append(fuelStrip(), habitsCard());
+    main.append(fuelStrip(), habitsCard(), planCard());
     main.append(h("div", { class: "co-acts" },
       S.pick && !setsOn(t).length ? h("button", { class: "textlink", type: "button", text: "Not today", onclick: () => { S.pick = null; S.early = false; render(); } }) : h("span"),
       h("button", { class: "btn teal", type: "button", text: finishedNow ? "Session saved ✓" : "Finish session", onclick: async () => {
@@ -375,7 +402,7 @@
         s = "Check"; const c = (S.data.checkins || []).find((x) => x.day === d); m = c ? "done" : d < t ? "—" : ""; if (c) cls += " done";
         if (ses) { s = ses; m = "extra"; cls += " done"; }
       } else {
-        s = k === "walk45" ? "Walk 45" : "Walk"; const wm = ld && ld.walkMin; m = wm ? wm + " min" : d < t ? "—" : `${FIT.walkGoal(dowOf(d))} min`;
+        s = k === "walk45" ? "Walk 45" : dowOf(d) === 3 ? "Cardio" : "Walk"; const wm = ld && ld.walkMin; m = wm ? wm + " min" : d < t ? "—" : `${FIT.walkGoal(dowOf(d))} min`;
         if (wm && wm >= FIT.walkGoal(dowOf(d))) cls += " done";
         if (ses) { s = ses; m = "made up"; cls += " done"; }
       }
@@ -572,7 +599,7 @@
     return h("div", { class: "co-card" }, h("h3", null, "Today so far", h("span", { text: `${list.length} logged` })),
       h("div", { class: "ft-p" }, h("div", { class: "fbig" }, `${Math.round(p)} g`, h("small", { text: `protein of ${FUEL.proteinGoal}` })),
         h("div", { class: "ft-bar" }, h("i", { style: `width:${pct}%` }))),
-      h("div", { class: "ft-grid" }, cell("calories", sum(list, "cal")), cell("carbs", sum(list, "carbs"), " g"), cell("fat", sum(list, "fat"), " g"),
+      h("div", { class: "ft-grid" }, cell(`calories · ${FIT.targets.cal[0].toLocaleString()}–${FIT.targets.cal[1].toLocaleString()}`, sum(list, "cal")), cell("carbs", sum(list, "carbs"), " g"), cell("fat", sum(list, "fat"), " g"),
         cell("fibre", sum(list, "fiber"), " g"), cell("added sugar", sum(list, "added"), " g")),
       list.length ? h("div", { class: "fm-list" }, ...list.map(mealRow)) : null);
   }
@@ -657,9 +684,17 @@
     main.append(london(londonOnDay(list), "London · Meals"));
     main.append(totalsCard(list));
     main.append(logCard());
+    main.append(guideCard());
     const ld = lastDays(); if (ld) main.append(ld);
     main.append(h("p", { class: "quiet", style: "text-align:center", text: "Hand sizes are estimates, and that's fine. Being consistent matters more than being exact." }));
     talk(main);
+  }
+  function guideCard() {
+    const F = FIT.fuel;
+    return h("div", { class: "co-card" }, h("h3", null, "Eating out", h("span", { text: "the plate, the hot bar, the swaps" })),
+      plateBox(),
+      h("h4", { class: "fg-h", text: "Whole Foods hot bar" }), h("ul", { class: "fg-list" }, ...F.hotBar.map((x) => h("li", { text: x }))),
+      h("h4", { class: "fg-h", text: "Dinner swaps" }), h("div", { class: "fg-swaps" }, ...F.swaps.map(([a, b]) => h("p", null, h("b", { text: a }), h("span", { text: "→ " + b })))));
   }
   function fuelStrip() {
     const list = mealsOn(today()), p = sum(list, "protein");
@@ -683,7 +718,7 @@
     const ml = mealsOn(t), mealStr = ml.length ? ml.map((m) => `${m.meal || "Meal"} ${mealTime(m)}: ${m.name} (${macroLine(m)})`).join("; ") + `. Total ${Math.round(sum(ml, "protein"))} g protein of ${FUEL.proteinGoal}.` : "nothing logged yet";
     return [
       "You are London, Eric's fitness coach in his Oggi app: a former European gymnastics champion in his fifties, now a coach. Calm, direct, warm underneath, short sentences, numbers first, no hype and no emojis.",
-      `Eric is on the Lean & Aesthetic 4-day plan (Notion: Health and Wellness → "Lean & Aesthetic: 4-Day Plan"): Upper A Monday, Lower A Tuesday, Upper B Thursday, Lower B Friday, walks Wednesday and Saturday (45 min), Sunday check-in with waist and photos, never the scale. Food is plate rules: 2 palms protein, 2 fists veg, 1–2 cupped hands carbs, 1 thumb fat.`,
+      `Eric is 44, 5'4". Goals: lose belly fat and get lean, a bigger upper chest and shoulders, visible abs, and better sleep. Since 7 Dec 2026 he follows a 4-week full-body plan (Reset, Build, Refine, Results, then keep going): Full Body A Monday (upper chest + abs), B Tuesday (shoulders + abs), cardio Wednesday (30 min brisk walk, hike or bike), C Thursday (chest + abs), D Friday (shoulders and arms), a 45-minute walk Saturday, Sunday check-in with waist and photos, never the scale. 30–40 minutes a session. Targets: ${FIT.targets.cal[0]}–${FIT.targets.cal[1]} calories, ${FIT.targets.protein[0]}–${FIT.targets.protein[1]} g protein, 8,000–10,000 steps, 64–80 oz water, 7 hours of sleep with lights out easing from 11:30 to 10:30 (this week ${FIT.bedtime(week)}). Food: half the plate vegetables, a quarter lean protein, a quarter smart carbs, a thumb of fat; he often eats the Whole Foods hot bar for lunch and his weak spot is late fast food.`,
       `Today is ${fmtDay(t)}, program week ${week} (${ph.label}). Sessions done this week: ${done}. Missed this week: ${missed}.`,
       `Last session: ${lastStr}.`,
       `Waist check-ins: ${waist}.`,
