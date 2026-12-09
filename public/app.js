@@ -693,7 +693,7 @@
       const li = h("li", { "data-id": it.id, class: (closed ? "closed " : "") + (selKey === it.id ? "sel" : "") });
       li.append(h("span", { class: "num", text: String((items.numbers ? items.numbers[idx] : idx) + 1) }));
       if (parentOf(it)) li.classList.add("child");
-      const body = h("div", { class: "body" }, h("p", { class: "itemmeta" }, areaChip(areaOf(it)), h("span", { class: "quiet", text: it.place }), personChip(it), invoiceChip(it), mailChip(it), delegChip(it), flownChip(it), waitChip(it), newBadge(it)), titleEl(it), sentence(it));
+      const body = h("div", { class: "body" }, h("p", { class: "itemmeta" }, areaChip(areaOf(it)), h("span", { class: "quiet", text: it.place }), personChip(it), invoiceChip(it), mailChip(it), delegChip(it), flownChip(it), waitChip(it), tonightChip(it), newBadge(it)), titleEl(it), sentence(it));
       if (it.note) body.append(h("p", { class: "mynote", text: it.note }));
       if (live && !closed && isParent(it)) {
         const open = kidsOf(it).filter((c) => c.status !== "Closed").length, owed = owedIn(it);
@@ -767,7 +767,7 @@
       const li = h("li", { "data-id": it.id, class: selKey === it.id ? "sel" : "" });
       li.append(h("span", { class: "num", text: String(i + 1) }));
       const body = h("div", { class: "body" });
-      body.append(h("p", { class: "itemmeta" }, areaChip(areaOf(it)), h("span", { class: "quiet", text: it.place }), mailChip(it), delegChip(it), flownChip(it), waitChip(it), newBadge(it)));
+      body.append(h("p", { class: "itemmeta" }, areaChip(areaOf(it)), h("span", { class: "quiet", text: it.place }), mailChip(it), delegChip(it), flownChip(it), waitChip(it), tonightChip(it), newBadge(it)));
       body.append(h("span", { class: "ttl", text: it.title }));
       const carried = it.carries > 0 ? `Carried ${it.carries} day${it.carries === 1 ? "" : "s"}.` : "New today.";
       body.append(h("p", { class: "carry", text: `${carried} ${firstSentence(it.sentence)}` }));
@@ -2699,7 +2699,7 @@
     } else {
       const it = cur.it;
       const when = cur.at ? `· ${fmtTime(new Date(cur.at))}, about ${fmtDur(Math.round((cur.end - cur.at) / 60000))}` : "· " + it.place;
-      card.append(h("p", { class: "now-kicker" }, areaChip(areaOf(it)), h("span", { class: "quiet", text: when }), personChip(it), invoiceChip(it), mailChip(it), delegChip(it), flownChip(it), waitChip(it), newBadge(it)));
+      card.append(h("p", { class: "now-kicker" }, areaChip(areaOf(it)), h("span", { class: "quiet", text: when }), personChip(it), invoiceChip(it), mailChip(it), delegChip(it), flownChip(it), waitChip(it), tonightChip(it), newBadge(it)));
       card.append(h("h1", { class: "now-title", onclick: onOpen }, it.title));
       if (it.sentence) card.append(h("p", { class: "now-gist", text: firstSentence(it.sentence) }));
       if (it.carries > 1) card.append(h("p", { class: "now-carry", text: `Carried ${it.carries} days.` }));
@@ -3763,6 +3763,9 @@ ${rows.map((r, i) => `${i + 1}. ${r.url}`).join("\n")}`;
   function markRead(it) { const f = readFresh(), k = itemKey(it); if (f[k] && !f[k].read) { f[k].read = true; store.set("freshKeys", f); } }
   // 1 when it just arrived, easing to 0.25 by the end of its day, so a read one quietly fades
   const freshFade = (it) => { const f = freshOf(it); return f ? Math.max(0.25, 1 - (nowMs() - f.at) / FRESH_MS) : 0; };
+  // 🌙 Tonight: set aside for this evening (Brief Items → Tonight). Only on that date, only while open.
+  const tonightChip = (it) => (it.tonight && it.status !== "Closed" && String(it.tonight).slice(0, 10) === localISO()
+    ? h("span", { class: "tonight-chip", title: "Set aside for tonight" }, "🌙 Tonight") : null);
   const newBadge = (it) => {
     const f = freshOf(it);
     if (!f) return null;

@@ -860,6 +860,7 @@ body.skyfull { overflow: hidden; }
 
 /* waiting on them: the ball is with someone else */
 .wait-chip { display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--soft); background: rgba(107,106,99,.10); border-radius: 999px; padding: 1px 8px; }
+.tonight-chip { display: inline-flex; align-items: center; font-size: 11px; font-weight: 700; letter-spacing: .02em; color: #3d3a8c; background: rgba(76,70,180,.13); border-radius: 999px; padding: 1px 8px; }
 .wait-chip.late { color: var(--clay); background: rgba(198,97,63,.12); }
 .blk.waiting ol.items { opacity: .72; }
 .blk.waiting .waitnote { margin: -8px 0 14px; font-size: 13px; }

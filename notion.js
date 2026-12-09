@@ -87,6 +87,8 @@ function toItem(page) {
     waitingOn: read(p["Waiting on"]) || null,
     waitingSince: read(p["Waiting since"]),
     person: read(p["Person"]) || null,
+    // the evening Eric set this aside for: a 🌙 Tonight tag on that date only
+    tonight: read(p["Tonight"]) || null,
     amount: read(p["Amount"]),
     invoice: read(p["Invoice"]),
     delegatedOn: read(p["Delegated on"]),
