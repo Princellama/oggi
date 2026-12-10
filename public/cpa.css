@@ -224,3 +224,18 @@ body.share .rm-toggle { color: var(--clay); font-weight: 600; }
 .cs-opts button[aria-pressed="true"] { background: var(--sea); border-color: var(--sea); color: #fff; }
 .cs-box input[type=text] { width: 100%; }
 @media (max-width: 760px) { .cs-open .rm-grid { grid-template-columns: 1fr; } }
+
+/* Licenses & CE tracker on a client page (plan JSON "licenses") */
+.lc .lc-nums, .lc .lc-req, .lc .lc-ce { list-style: none; margin: 4px 0 0; padding: 0; }
+.lc .lc-nums li { display: grid; grid-template-columns: 120px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--hair); font-size: 14px; }
+.lc .lc-nums li:first-child, .lc .lc-req li:first-child, .lc .lc-ce li:first-child { border-top: 0; }
+.lc .lc-k { font-size: 12.5px; font-weight: 600; color: var(--soft); }
+.lc .lc-req li { padding: 5px 0; border-top: 1px solid var(--hair); font-size: 13.5px; color: var(--ink); }
+.lc .lc-ce li { padding: 6px 0; border-top: 1px solid var(--hair); font-size: 14px; }
+.lc .lc-st { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 1px 7px; border-radius: 999px; background: #fff4d6; color: #8a5a00; vertical-align: 1px; }
+.lc .lc-st.ok { background: #e3f4e6; color: #1f6b33; }
+.lc .lc-st.bad { background: #fde4e1; color: #a1261a; }
+.lc .lc-ok { color: #1f6b33; }
+.lc .lc-dates li.lc-done span:last-child { color: var(--soft); }
+.lc .lc-dates li.lc-late span:last-child { color: #a1261a; font-weight: 600; }
+.lc .lc-dates li.lc-soon span:last-child { font-weight: 600; }

@@ -573,10 +573,50 @@
       "</div>" +
       (watch.length ? '<div class="rm-card priv"><span class="lbl" style="margin-top:0">Needs attention · just for you</span><ul class="watch">' + watch.map((w) => "<li>" + esc(w) + "</li>").join("") + "</ul></div>" : "");
   }
+  // Licenses tracker: plan JSON may carry "licenses": [{ area, summary, numbers:[{label,value,status,expires}],
+  // requirements:[text], ce:[{label, done, need, unit, note}], dates:[{date:"YYYY-MM-DD", title, flags:["done"]}], links:[{label,url}] }].
+  // One card per area (CPA, Life insurance, Securities), each with its numbers, rules, CE progress and dated deadlines.
+  function licensesHtml(p) {
+    const L = p && Array.isArray(p.licenses) ? p.licenses : [];
+    if (!L.length) return "";
+    const today = todayIso();
+    const card = (a) => {
+      const nums = (a.numbers || []).map((n) => '<li><span class="lc-k">' + esc(n.label) + '</span><span><b>' + esc(n.value || "—") + "</b>" +
+        (n.status ? ' <span class="lc-st' + (/good standing|active|current|satisfied|complete|done/i.test(n.status) ? " ok" : /expired|lapsed|required|past due/i.test(n.status) ? " bad" : "") + '">' + esc(n.status) + "</span>" : "") +
+        (n.expires ? '<span class="mt-sub"> · expires ' + esc(/^\d{4}-\d{2}-\d{2}$/.test(n.expires) ? fmtDay(n.expires, { month: "short", day: "numeric", year: "numeric" }) : n.expires) + "</span>" : "") + "</span></li>").join("");
+      const ce = (a.ce || []).map((x) => {
+        const has = typeof x.done === "number" && typeof x.need === "number";
+        const pct = has && x.need ? Math.min(100, Math.round((100 * x.done) / x.need)) : null;
+        return '<li><div class="cp-spread"><span>' + esc(x.label) + "</span>" + (has ? '<b class="' + (x.done >= x.need ? "lc-ok" : "") + '">' + esc(x.done) + " / " + esc(x.need) + (x.unit ? " " + esc(x.unit) : "") + "</b>" : x.status ? '<b class="' + (/done|complete|satisfied/i.test(x.status) ? "lc-ok" : "") + '">' + esc(x.status) + "</b>" : "") + "</div>" +
+          (pct != null ? '<div class="meter rm-prog"><i style="width:' + pct + '%"></i></div>' : "") + (x.note ? '<p class="mt-sub" style="margin:2px 0 0">' + esc(x.note) + "</p>" : "") + "</li>";
+      }).join("");
+      const dates = (a.dates || []).slice().sort((x, y) => String(x.date).localeCompare(String(y.date))).map((d) => {
+        const done = (d.flags || []).includes("done");
+        const iso = /^\d{4}-\d{2}-\d{2}$/.test(d.date || "");
+        const late = iso && !done && d.date < today;
+        const soon = iso && !done && !late && diffDays(d.date, today) <= 30;
+        return '<li class="' + (done ? "lc-done" : late ? "lc-late" : soon ? "lc-soon" : "") + '"><span class="rm-pd">' + esc(iso ? fmtDay(d.date, { month: "short", day: "numeric", year: "numeric" }) : d.date || "") + "</span><span>" + (done ? "✓ " : "") + esc(d.title) +
+          (late ? ' <span class="lc-st bad">past due</span>' : soon ? ' <span class="lc-st">in ' + diffDays(d.date, today) + " days</span>" : "") + "</span></li>";
+      }).join("");
+      const links = (a.links || []).filter((l) => l && /^https:\/\//.test(l.url || "")).map((l) => '<a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label || l.url) + "</a>").join(" · ");
+      return '<div class="rm-card lc"><span class="lbl" style="margin-top:0">' + esc(a.area) + "</span>" + (a.summary ? '<p class="mt-sub" style="margin:0 0 6px">' + esc(a.summary) + "</p>" : "") +
+        (nums ? '<ul class="lc-nums">' + nums + "</ul>" : "") +
+        ((a.requirements || []).length ? '<span class="lbl">Requirements</span><ul class="lc-req">' + a.requirements.map((r) => "<li>" + esc(r) + "</li>").join("") + "</ul>" : "") +
+        (ce ? '<span class="lbl">Continuing education</span><ul class="lc-ce">' + ce + "</ul>" : "") +
+        (dates ? '<span class="lbl">Key dates</span><ul class="rm-plan lc-dates">' + dates + "</ul>" : "") +
+        (links ? '<p class="mt-sub" style="margin:8px 0 0">' + links + "</p>" : "") + "</div>";
+    };
+    return '<h3 class="cp-h2" style="font-size:18px;margin:4px 0 10px">Licenses &amp; CE</h3>' + L.map(card).join("");
+  }
   function planHtml(c) {
     const p = plans[c.id];
     const ws = WORKSHEETS[String(c.id).replace(/-/g, "")];
     if (p === "loading") return '<div class="rm-card"><span class="lbl" style="margin-top:0">Plan</span><p class="quiet">Looking for a plan on the Notion page…</p></div>';
+    const lic = licensesHtml(p);
+    if (lic) return lic + planBody(c, p, ws);
+    return planBody(c, p, ws);
+  }
+  function planBody(c, p, ws) {
     const links = p && Array.isArray(p.links) ? p.links.filter((l) => l && /^https:\/\//.test(l.url || "")) : [];
     const linksHtml = links.length ? '<div class="rm-card"><span class="lbl" style="margin-top:0">Links</span><ul class="rm-sites">' +
       links.map((l) => '<li><a href="' + esc(l.url) + '" target="_blank" rel="noopener">' + esc(l.label || l.url) + "</a>" + (l.note ? '<span class="mt-sub"> · ' + esc(l.note) + "</span>" : "") + "</li>").join("") + "</ul></div>" : "";
