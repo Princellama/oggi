@@ -488,6 +488,9 @@
   // (← → keys too), the meeting panel takes notes straight into the CPA Meetings row, Screen share hides
   // what the client shouldn't see.
   const WORKSHEETS = { "4228f469b67481e5ad82d75da19d3ac7": "/vibrations" }; // client row id → its own worksheet page
+  // Client row id → year-end tax calculator (/cpa/calc/<short>). Shown as 🧮 on the tile and a button on the page.
+  const CALCS = { "4338f469b674814cb4a4dcfd68add502": true };
+  const calcOf = (c) => (CALCS[String(c.id).replace(/-/g, "")] ? "/cpa/calc/" + encodeURIComponent(slugOf(c)) : "");
   const plans = {}; // client id → plan JSON | false (none) | "loading"
   let cur = null;
   let shareMode = (() => { try { return localStorage.getItem("oggi_cpa_share") === "1"; } catch { return false; } })();
@@ -656,7 +659,7 @@
     const isToday = next && dayOf(next.when) === today;
     const open = (c.watch || "").split("\n").filter((x) => x.trim()).length;
     return '<a class="ct' + (c.status === "Prospect" ? " prospect" : "") + (isToday ? " today" : "") + '" href="' + esc(clientPath(c)) + '" data-room="' + esc(c.id) + '">' +
-      '<span class="ct-code">' + esc(codeOf(c)) + "</span>" +
+      '<span class="ct-code">' + esc(codeOf(c)) + (calcOf(c) ? ' <span class="ct-calc" title="Has a tax calculator" aria-label="Has a tax calculator">🧮</span>' : "") + "</span>" +
       '<span class="ct-name">' + esc(c.name) + "</span>" +
       '<span class="ct-meta">' + esc([c.entity, c.cadence].filter(Boolean).join(" · ")) + "</span>" +
       '<span class="ct-when">' + (isToday ? "<b>Today " + esc(fmtWhen(next.when).split(" · ")[1] || "") + "</b>" : next ? "Next " + esc(fmtDay(dayOf(next.when), { month: "short", day: "numeric" })) : last ? "Last met " + esc(fmtDay(dayOf(last.when), { month: "short", day: "numeric" })) : "No meetings yet") +
@@ -691,6 +694,7 @@
         '</div><div class="rm-links">' +
           (rm && rm.link ? '<a class="btn primary" href="' + esc(rm.link) + '" target="_blank" rel="noopener">Join meeting</a>' : "") +
           (ws ? '<a class="btn" href="' + esc(ws) + '">Worksheet</a>' : "") +
+          (calcOf(c) ? '<a class="btn clay" href="' + esc(calcOf(c)) + '">🧮 Tax calculator</a>' : "") +
           (c.qbo ? '<a class="btn" href="' + esc(c.qbo) + '" target="_blank" rel="noopener">QuickBooks</a>' : "") +
           (c.taxdome ? '<a class="btn" href="' + esc(c.taxdome) + '" target="_blank" rel="noopener">TaxDome</a>' : "") +
           (c.url ? '<a class="btn priv" href="' + esc(c.url) + '" target="_blank" rel="noopener">' + (c.status === "Prospect" ? "Proposal" : "Notion") + "</a>" : "") +

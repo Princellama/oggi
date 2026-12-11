@@ -139,6 +139,10 @@ The app shows the latest Brief Days row on or before today, with the Brief Items
 
 No database. Sign-in is a one-time emailed link (15 minutes), then a 90-day signed cookie.
 
+## Tax calculator (/cpa/calc/<short name>)
+
+Added 11 Dec 2026 for GL (Gary Luzader). A year-end decision calculator: sliders for gain to take on appreciated long-term stock, losses to sell (short- or long-term), appreciated stock and cash to give to charity; it shows the tax with the plan, the gain still free of extra tax, the giving limits (30% of AGI for stock, 0.5% floor), inherent and actual savings from giving stock, a scenarios table and written next steps. **⎙ Print to PDF** (print CSS swaps the sliders for a Choices summary) and **Save PNG** (vendored `public/vendor/html2canvas.min.js`, MIT). Signed in only; script in `private/taxcalc.js` because of the CSP. Which clients get one is `CALCS` in `public/cpa-app.js` (row id); they get a 🧮 on their tile and a **🧮 Tax calculator** button on their page. **No client figures in this repo or Notion**: they live in the browser (localStorage `oggi_taxcalc_<code>`), filled once from a link Claude gives (`#d=` base64url JSON, never sent to the server) or typed in; **Clear figures** removes them.
+
 ## Vibrations (/vibrations)
 
 Meeting worksheet for Vibrations Ohana (Murat), the retail LLC moving from Hawaii to California, added 23 Nov 2026. Signed in only; the HTML lives in `private/` so it isn't served as a static file. Sections: today's three agenda items, facts, moving the business (routes A/B/C and the conversion steps), California name check links (bizfile, county FBN, USPTO), state information (Hawaii GE wind-down vs California sales tax and franchise tax), tax (HI vs CA, part-year, K-1), adding an owner to reach 50/50, CPA services, decisions and follow-ups. Typing saves to the device at once and, 1.5 s later, to its CPA Meetings row (`4218f469-b674-817e-9164-e2b0efad82bc`): Notes (compiled by section), Decisions, Follow-ups, Agenda; all three agenda items ticked sets Held. A new device with nothing saved rebuilds itself from that row.

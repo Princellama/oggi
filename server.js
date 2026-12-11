@@ -1076,6 +1076,18 @@ app.get("/api/cpa/meeting/:id/plan", requireAuth, wrap(async (req, res) => {
 }));
 app.patch("/api/cpa/meeting/:id", requireAuth, wrap(async (req, res) => res.json(await cstore.updateMeeting(req.params.id, cpaMeetingFields(req.body)))));
 app.post("/api/cpa/meeting", requireAuth, wrap(async (req, res) => { const f = cpaMeetingFields(req.body); if (!f.title) throw bad("title"); res.json(await cstore.createMeeting({ status: "Planned", type: "Ad hoc", ...f })); }));
+// /cpa/calc/<short name>: year-end tax decision calculator (gains, losses, stock and cash gifts).
+// Signed in only. Holds no client figures: they live in the viewer's browser (see private/taxcalc.js).
+app.get(["/cpa/calc/:code", "/cpa/calc/:code/"], (req, res) => {
+  if (!authed(req)) return res.redirect("/");
+  res.set("Cache-Control", "no-cache").set("X-Robots-Tag", "noindex");
+  res.sendFile(path.join(__dirname, "private", "taxcalc.html"));
+});
+app.get("/taxcalc.js", (req, res) => {
+  if (!authed(req)) return res.status(401).end();
+  res.set("Cache-Control", "no-cache").type("application/javascript");
+  res.sendFile(path.join(__dirname, "private", "taxcalc.js"));
+});
 app.get(["/cpa", "/cpa/*"], (req, res) => {
   res.set("Cache-Control", "no-cache");
   res.sendFile(path.join(__dirname, "public", "cpa.html"));

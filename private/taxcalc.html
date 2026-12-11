@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#F9F9F7">
+  <title>Tax calculator · Oggi</title>
+  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <style>
+    body.tc { background: var(--wash); color: var(--ink); font-family: var(--sans); margin: 0; }
+    .tc-wrap { max-width: 1180px; margin: 0 auto; padding: 0 18px 40px; }
+    .tc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0 6px; font-size: 14px; }
+    .tc-bar a { color: var(--soft); text-decoration: none; }
+    h1 { font-family: var(--serif); font-weight: 600; font-size: clamp(26px, 4vw, 34px); margin: 4px 0 2px; }
+    h1 .ico { font-family: var(--sans); }
+    .tc-sub { color: var(--soft); margin: 0 0 14px; font-size: 14px; max-width: 70ch; }
+    .tc-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tc-btn { min-height: 40px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .tc-btn.pri { background: var(--clay); border-color: var(--clay); color: #fff; }
+    .tc-btn:focus-visible, .tc input:focus-visible, .tc select:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px; }
+    .tc-grid { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 18px; align-items: start; }
+    @media (max-width: 860px) { .tc-grid { grid-template-columns: minmax(0, 1fr); } }
+    .card { background: #fff; border: 1px solid var(--edge); border-radius: 14px; padding: 16px 18px; margin: 0 0 14px; }
+    .card h2 { font-family: var(--serif); font-weight: 600; font-size: 20px; margin: 0 0 8px; }
+    .f { display: grid; grid-template-columns: minmax(0, 1fr) 122px; gap: 4px 10px; align-items: center; margin: 8px 0; }
+    .f label { font-size: 14px; }
+    .f input[type=number], .f select { width: 100%; box-sizing: border-box; height: 38px; font: inherit; font-size: 16px; padding: 0 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--bg); color: var(--ink); text-align: right; }
+    .f select { text-align: left; }
+    .f input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--clay); height: 26px; }
+    .hint { grid-column: 1 / -1; font-size: 12.5px; color: var(--soft); margin-top: -2px; }
+    details summary { cursor: pointer; font-weight: 600; font-size: 14px; padding: 6px 0; }
+    .note { background: #fff7f2; border: 1px solid #f1d6ca; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin: 0 0 14px; }
+    .hero { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 0 14px; }
+    .hero div { background: #fff; border: 1px solid var(--edge); border-radius: 14px; padding: 12px 14px; }
+    .hero b { display: block; font-family: var(--serif); font-weight: 600; font-size: clamp(24px, 3.4vw, 34px); line-height: 1.1; }
+    .hero span { font-size: 13px; color: var(--soft); }
+    .hero .hot b { color: var(--clay); }
+    @media (max-width: 560px) { .hero { grid-template-columns: minmax(0, 1fr); } }
+    .rows { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+    .rows div { padding: 6px 0; border-bottom: 1px solid var(--hair); font-size: 14.5px; }
+    .rows div:nth-child(2n) { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .rows .k { color: var(--clay); }
+    .bar { height: 14px; border-radius: 7px; background: var(--hair); position: relative; overflow: hidden; margin: 10px 0 4px; }
+    .bar i, .bar u { position: absolute; top: 0; bottom: 0; }
+    .bar i { left: 0; background: var(--ink); }
+    .bar u { background: var(--clay); }
+    .cap { font-size: 12.5px; color: var(--soft); }
+    .sav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .sav > div { background: var(--wash); border-radius: 12px; padding: 12px 14px; }
+    .sav h3 { margin: 0 0 2px; font-size: 14px; }
+    .sav b { display: block; font-family: var(--serif); font-weight: 600; font-size: 28px; line-height: 1.15; }
+    @media (max-width: 560px) { .sav { grid-template-columns: minmax(0, 1fr); } }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+    th, td { padding: 6px; border-bottom: 1px solid var(--hair); text-align: right; white-space: nowrap; }
+    th:first-child, td:first-child { text-align: left; white-space: normal; }
+    th { font-weight: 600; color: var(--soft); }
+    tr.me td { font-weight: 700; }
+    ol { padding-left: 20px; margin: 4px 0; } ol li { margin: 6px 0; font-size: 14.5px; }
+    .foot { font-size: 12px; color: var(--soft); margin: 6px 0 0; }
+    .prt-only { display: none; }
+    @media print {
+      @page { margin: 12mm; }
+      body.tc { background: #fff; }
+      .tc-bar, .tc-btns, #ctl, .note { display: none !important; }
+      .tc-grid { grid-template-columns: minmax(0, 1fr); }
+      .prt-only { display: block; }
+      .card, .hero div { break-inside: avoid; border-color: #ccc; }
+    }
+  </style>
+</head>
+<body class="tc">
+<div class="tc-wrap">
+  <div class="tc-bar"><a href="/cpa/clients" id="back">← Clients</a>
+    <div class="tc-btns"><button class="tc-btn pri" id="bpdf" type="button">⎙ Print to PDF</button><button class="tc-btn" id="bpng" type="button">Save PNG</button><button class="tc-btn" id="breset" type="button">Clear figures</button></div>
+  </div>
+  <div id="rep">
+    <h1><span class="ico" aria-hidden="true">🧮</span> <span id="who">Tax calculator</span></h1>
+    <p class="tc-sub" id="sub">Year-end decisions: gains to take, losses to sell, stock and cash to give. Move the sliders; everything below updates. Estimates for planning, not a filed return.</p>
+    <p class="note" id="empty" hidden>No figures on this device yet. Open the fill-in link from Claude once on this device, or type this year's figures under <b>This year so far</b>. They stay on this device only (not in Notion, not on the server).</p>
+
+    <div class="tc-grid">
+      <section id="ctl" aria-label="Choices">
+        <div class="card"><h2>Decisions</h2>
+          <div class="f"><label for="gain">A. Gain to take on appreciated long-term stock</label><input type="number" id="gain" step="1000" min="0" value="0"><input type="range" id="gainR" min="0" max="1500000" step="5000" value="0"><div class="hint" id="gainH"></div></div>
+          <div class="f"><label for="loss">B. Losses to sell</label><input type="number" id="loss" step="1000" min="0" value="0"><input type="range" id="lossR" min="0" max="500000" step="5000" value="0"></div>
+          <div class="f"><label for="ltype">Those losing positions are</label><select id="ltype"><option value="ST">Short-term</option><option value="LT">Long-term</option></select></div>
+          <div class="f"><label for="stock">C. Appreciated stock to give (market value)</label><input type="number" id="stock" step="1000" min="0" value="0"><input type="range" id="stockR" min="0" max="600000" step="5000" value="0"><div class="hint" id="stockH"></div></div>
+          <div class="f"><label for="gpct">Share of that value that is gain (%)</label><input type="number" id="gpct" step="5" min="0" max="100" value="70"></div>
+          <div class="f"><label for="cash">Cash given so far</label><input type="number" id="cash" step="500" min="0" value="0"></div>
+          <div class="f"><label for="xcash">More cash to give by Dec 31</label><input type="number" id="xcash" step="500" min="0" value="0"></div>
+          <div class="f"><label for="charity">Charity</label><select id="charity"><option>JW (Worldwide Work)</option><option>Donor-advised fund</option><option>Other public charity</option></select></div>
+        </div>
+        <div class="card"><h2>This year so far</h2>
+          <div class="f"><label for="st">Net short-term gain (loss)</label><input type="number" id="st" step="1" value="0"></div>
+          <div class="f"><label for="lt">Net long-term gain (loss)</label><input type="number" id="lt" step="1" value="0"></div>
+          <div class="f"><label for="div">Dividends, full year</label><input type="number" id="div" step="1" value="0"></div>
+          <div class="f"><label for="qpct">Qualified share of dividends (%)</label><input type="number" id="qpct" step="5" min="0" max="100" value="0"></div>
+          <div class="f"><label for="mi">Margin interest, full year</label><input type="number" id="mi" step="1" value="0"></div>
+          <details><summary>More inputs</summary>
+            <div class="f"><label for="fs">Filing status</label><select id="fs"><option value="S">Single</option><option value="J">Married joint</option></select></div>
+            <div class="f"><label for="ss">Social Security, taxable part</label><input type="number" id="ss" step="100" value="0"></div>
+            <div class="f"><label for="rent">Rental net income</label><input type="number" id="rent" step="100" value="0"></div>
+            <div class="f"><label for="oth">Other income</label><input type="number" id="oth" step="100" value="0"></div>
+            <div class="f"><label for="salt">State and local taxes deducted</label><input type="number" id="salt" step="100" value="10000"></div>
+            <div class="f"><label for="med">Medical over 7.5% of AGI</label><input type="number" id="med" step="100" value="0"></div>
+            <div class="f"><label for="hir">Hawaii rate on ordinary income (%)</label><input type="number" id="hir" step="0.25" value="8.25"></div>
+          </details>
+        </div>
+      </section>
+
+      <section aria-label="Results">
+        <div class="hero">
+          <div><b id="hT"></b><span>Tax with this plan</span></div>
+          <div class="hot"><b id="hD"></b><span>Change vs. doing nothing more</span></div>
+          <div><b id="hR"></b><span>Gain still free of extra tax</span></div>
+        </div>
+        <div class="card prt-only"><h2>Choices</h2><div class="rows" id="choiceRows"></div></div>
+        <div class="card"><h2>Gains and losses</h2><div class="rows" id="capRows"></div></div>
+        <div class="card"><h2>Donations</h2><div class="rows" id="donRows"></div>
+          <div class="bar" id="donBar"><i></i><u></u></div><div class="cap">Dark: cash. Clay: stock planned. Full bar: cash plus this year's stock limit.</div></div>
+        <div class="card"><h2>Tax savings from giving stock</h2>
+          <div class="sav"><div><h3>Inherent</h3><b id="sInh"></b><span class="cap" id="sInhT"></span></div>
+          <div><h3>Actual, this year</h3><b id="sAct"></b><span class="cap" id="sActT"></span></div></div></div>
+        <div class="card"><h2>Scenarios</h2><div class="scroll"><table><thead><tr><th>Scenario</th><th>Gain taken</th><th>Stock given</th><th>Total tax</th><th>Change</th><th>Loss to next year</th></tr></thead><tbody id="scen"></tbody></table></div></div>
+        <div class="card"><h2>Next steps</h2><ol id="steps"></ol><p class="foot" id="foot"></p></div>
+      </section>
+    </div>
+  </div>
+</div>
+<script src="/vendor/html2canvas.min.js"></script>
+<script src="/taxcalc.js"></script>
+</body>
+</html>

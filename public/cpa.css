@@ -146,6 +146,7 @@
 .ct { display: flex; flex-direction: column; gap: 3px; min-height: 150px; padding: 16px; border: 1px solid var(--hair); border-radius: 16px; background: var(--bg); text-decoration: none; color: var(--ink); transition: border-color .15s, box-shadow .15s, transform .15s; }
 .ct:hover { border-color: #9DC1C6; box-shadow: 0 0 0 3px var(--sea-l); transform: translateY(-1px); }
 .ct-code { font-family: var(--serif); font-weight: 600; font-size: 30px; line-height: 1.05; color: var(--sea); letter-spacing: -.01em; }
+.ct-calc { font-family: var(--sans); font-size: 18px; vertical-align: middle; }
 .ct-name { font-size: 14px; font-weight: 600; color: var(--ink); }
 .ct-meta { font-size: 12.5px; color: var(--soft); }
 .ct-when { margin-top: auto; padding-top: 10px; font-size: 12.5px; color: var(--soft); display: flex; justify-content: space-between; gap: 6px; flex-wrap: wrap; }
