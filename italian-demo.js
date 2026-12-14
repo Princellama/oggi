@@ -47,8 +47,18 @@ state.events = [
   { id: "ev5", title: "Preply lesson - Andreino S.", start: "2026-11-11T21:00:00-10:00", end: "2026-11-11T21:50:00-10:00" },
 ];
 state.lessons.push({ id: "les3", url: null, name: "Self-study · Mon Nov 2", date: "2026-11-02", session: "Self-study", note: "Duolingo + flashcards", plaud: "", processed: false, words: [], minutes: 20 });
+state.sources = [
+  { id: "src1", url: null, title: "Al bar con Giulia", kind: "Video", link: "https://www.youtube.com/watch?v=demo", added: "2026-11-02", note: "", englishFrom: "Human", created: "2026-11-02T08:00:00Z",
+    text: "Ciao Giulia, come stai?\nBene, grazie! Ho fame, andiamo a mangiare?\nPrima un caffè, per favore.\nIn bocca al lupo per l'esame!",
+    english: "Hi Giulia, how are you?\nFine, thanks! I'm hungry, shall we go eat?\nA coffee first, please.\nGood luck with the exam!" },
+  { id: "src2", url: null, title: "Menu della trattoria", kind: "Screenshot", link: "", added: "2026-11-03", note: "", englishFrom: null, created: "2026-11-03T08:00:00Z",
+    text: "Acqua naturale o frizzante. Il caffè è compreso. La famiglia Rossi vi augura buon appetito.", english: "" },
+];
 let access = null;
 async function getAll() { return copy(state); }
+const KINDS = ["Video", "PDF", "Screenshot", "Lesson", "Article", "Song", "Book", "Conversation", "Other"];
+async function createSource(f, today) { const x = { id: id(), url: null, title: f.title, kind: KINDS.includes(f.kind) ? f.kind : "Other", link: f.link || "", text: f.text || "", english: f.english || "", englishFrom: f.english ? f.englishFrom || null : null, added: today, note: f.note || "", created: new Date().toISOString() }; state.sources.unshift(x); return [copy(x)]; }
+async function updateSource(i, f) { const x = state.sources.find((s) => s.id === i); if (!x) throw Object.assign(new Error("not found"), { status: 404 }); if (f.archived) { state.sources = state.sources.filter((s) => s.id !== i); return copy(x); } Object.assign(x, f); return copy(x); }
 async function getAssign(i) { const a = state.assignments.find((x) => x.id === i); if (!a) throw Object.assign(new Error("not found"), { status: 404 }); return copy(a); }
 async function createAssign(f) { const a = { id: id(), url: null, title: "", kind: null, from: null, status: null, body: "", quiz: "", answer: "", correction: "", feedback: "", due: null, score: null, doneOn: null, created: new Date().toISOString(), ...f }; state.assignments.unshift(a); return copy(a); }
 async function updateAssign(i, f) { const a = state.assignments.find((x) => x.id === i); Object.assign(a, f); return copy(a); }
@@ -78,4 +88,4 @@ async function lessonFor(today, session, name, extra = {}) {
   return copy(L);
 }
 async function updateLesson(i, f) { const L = state.lessons.find((x) => x.id === i); Object.assign(L, f); return copy(L); }
-module.exports = { getAll, addWord, updateWord, markSeen, lessonFor, updateLesson, getAssign, createAssign, updateAssign, getAccess, setAccess, keyOf };
+module.exports = { createSource, updateSource, KINDS, getAll, addWord, updateWord, markSeen, lessonFor, updateLesson, getAssign, createAssign, updateAssign, getAccess, setAccess, keyOf };

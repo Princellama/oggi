@@ -10,7 +10,12 @@ const DS = {
   words: process.env.NOTION_ITALIAN_WORDS_DS || "18a90bd5-ea28-4fb6-b40e-952336a816f2",
   lessons: process.env.NOTION_ITALIAN_LESSONS_DS || "2dd22fd4-f3b1-4ffe-b11c-495b8314b586",
   assign: process.env.NOTION_ITALIAN_ASSIGN_DS || "86f96ab5-9d2d-4876-8e30-54a2248112cc",
+  sources: process.env.NOTION_ITALIAN_SOURCES_DS || "4368f469-b674-81e8-b2b1-000bdd61e2cd",
 };
+// Notion returns at most 25 text pieces of a property, so a source holds up to 25 × 1900 characters;
+// longer texts are split into numbered parts.
+const SRC_MAX = 47000;
+const KINDS = ["Video", "PDF", "Screenshot", "Lesson", "Article", "Song", "Book", "Conversation", "Other"];
 
 function read(p) {
   if (!p) return null;
@@ -41,21 +46,67 @@ function toAssign(pg) {
     body: read(p["Body"]) || "", quiz: read(p["Quiz"]) || "", answer: read(p["Answer"]) || "", correction: read(p["Correction"]) || "",
     feedback: read(p["Feedback"]) || "", due: read(p["Due"]), score: read(p["Score"]), doneOn: read(p["Done on"]), created: pg.created_time };
 }
+function toSource(pg) {
+  const p = pg.properties;
+  return { id: pg.id, url: pg.url, title: read(p["Title"]) || "", kind: read(p["Kind"]) || "Other", link: read(p["Link"]) || "",
+    text: read(p["Text"]) || "", english: read(p["English"]) || "", englishFrom: read(p["English source"]), added: read(p["Added"]) || (pg.created_time || "").slice(0, 10),
+    note: read(p["Note"]) || "", created: pg.created_time };
+}
+function sourceProps(f) {
+  const o = {};
+  if ("title" in f) o["Title"] = { title: rich(f.title) };
+  if ("kind" in f) o["Kind"] = { select: { name: KINDS.includes(f.kind) ? f.kind : "Other" } };
+  if ("link" in f) o["Link"] = { url: f.link || null };
+  if ("text" in f) o["Text"] = text(f.text);
+  if ("english" in f) o["English"] = text(f.english);
+  if ("englishFrom" in f) o["English source"] = { select: f.englishFrom ? { name: f.englishFrom } : null };
+  if ("added" in f) o["Added"] = dateP(f.added);
+  if ("note" in f) o["Note"] = text(f.note);
+  if ("archived" in f) o["Archived"] = { checkbox: !!f.archived };
+  return o;
+}
+// Split a long text at paragraph or line breaks so each part stays under SRC_MAX; the English, when it
+// is line-by-line, is split on the same lines.
+function splitParts(t, en) {
+  if (t.length <= SRC_MAX) return [{ text: t, english: en }];
+  const lines = t.split("\n"), enLines = en ? en.split("\n") : null;
+  const parts = []; let cur = [], curEn = [], len = 0;
+  lines.forEach((l, i) => {
+    if (len + l.length + 1 > SRC_MAX && cur.length) { parts.push({ text: cur.join("\n"), english: enLines ? curEn.join("\n") : "" }); cur = []; curEn = []; len = 0; }
+    cur.push(l.slice(0, SRC_MAX)); if (enLines) curEn.push(enLines[i] || ""); len += l.length + 1;
+  });
+  if (cur.length) parts.push({ text: cur.join("\n"), english: enLines ? curEn.join("\n") : "" });
+  return parts.map((x) => ({ ...x, english: (x.english || "").slice(0, SRC_MAX) }));
+}
+async function createSource(f, today) {
+  const parts = splitParts(String(f.text || ""), f.english ? String(f.english) : "");
+  const out = [];
+  for (let i = 0; i < parts.length; i++) {
+    const title = parts.length > 1 ? `${f.title} (part ${i + 1} of ${parts.length})` : f.title;
+    out.push(toSource(await call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: DS.sources },
+      properties: sourceProps({ title, kind: f.kind, link: f.link, text: parts[i].text, english: parts[i].english, englishFrom: parts[i].english ? f.englishFrom || null : null, added: today, note: f.note || "" }) })));
+  }
+  return out;
+}
+async function updateSource(id, f) { return toSource(await call("PATCH", `/pages/${id}`, { properties: sourceProps(f) })); }
+
 // Preply lessons come from Eric's personal calendar through the Events table the brief keeps in sync.
 const isItalianEvent = (e) => /preply|italian|italiano/i.test(e.title || "");
 const minusDays = (iso, n) => { const d = new Date(iso + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() - n); return d.toISOString().slice(0, 10); };
 
 async function getAll(today) {
-  const [words, lessons, assign, events] = await Promise.all([
+  const [words, lessons, assign, events, sources] = await Promise.all([
     queryAll(DS.words, { sorts: [{ property: "Last seen", direction: "descending" }] }),
     queryAll(DS.lessons, { sorts: [{ property: "Date", direction: "descending" }] }),
     queryAll(DS.assign, { filter: { property: "Kind", select: { does_not_equal: "Access" } }, sorts: [{ timestamp: "created_time", direction: "descending" }] }).catch((e) => { console.error("italian assign", e.message); return []; }),
     N.getEvents(minusDays(today || new Date().toISOString().slice(0, 10), 75)).catch((e) => { console.error("italian events", e.message); return []; }),
+    queryAll(DS.sources, { filter: { property: "Archived", checkbox: { equals: false } }, sorts: [{ timestamp: "created_time", direction: "descending" }] }).catch((e) => { console.error("italian sources", e.message); return []; }),
   ]);
   return {
     words: words.map(toWord), lessons: lessons.map(toLesson),
     assignments: assign.map(toAssign).filter((a) => a.kind !== "Access"),
     events: events.filter(isItalianEvent).map((e) => ({ id: e.id, title: e.title, start: e.start, end: e.end })),
+    sources: sources.map(toSource),
   };
 }
 
@@ -159,4 +210,4 @@ async function setAccess(hash) {
   if (hash) await createAssign({ title: "Teacher access (PIN hash, do not edit)", kind: "Access", from: "Eric", status: "Assigned", body: hash });
 }
 
-module.exports = { getAll, addWord, updateWord, markSeen, lessonFor, updateLesson, getAssign, createAssign, updateAssign, getAccess, setAccess, keyOf, DS };
+module.exports = { createSource, updateSource, KINDS, SRC_MAX, getAll, addWord, updateWord, markSeen, lessonFor, updateLesson, getAssign, createAssign, updateAssign, getAccess, setAccess, keyOf, DS };

@@ -46,7 +46,9 @@ app.disable("x-powered-by");
 // Photos for /medicare come up as base64 JSON, so that one route takes a larger body.
 const smallJson = express.json({ limit: "64kb" });
 const bigJson = express.json({ limit: "14mb" });
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/medicare/content" ? bigJson : smallJson)(req, res, next));
+const midJson = express.json({ limit: "1mb" });
+app.use((req, res, next) => (req.method === "POST" && req.path === "/api/medicare/content" ? bigJson
+  : req.method === "POST" && req.path === "/api/italian/source" ? midJson : smallJson)(req, res, next));
 app.use((req, res, next) => {
   res.set("X-Robots-Tag", "noindex, nofollow");
   res.set("Referrer-Policy", "no-referrer");
@@ -886,6 +888,45 @@ app.post("/api/italian/pdf", requireAuth, express.raw({ type: "application/pdf",
     pages.push(c.items.map((it) => (it.str || "") + (it.hasEOL ? "\n" : " ")).join("").replace(/[ \t]+/g, " ").trim());
   }
   res.json({ text: pages.join("\n\n").slice(0, 200000), pages: doc.numPages });
+}));
+// ---- sources: transcripts, PDFs, screenshots, articles — the places Eric meets his words ----
+// Text is kept whole (multi-line), so a transcript keeps its lines and the English can sit line by line beside it.
+const longText = (v, n) => String(v || "").replace(/\r\n?/g, "\n").replace(/[ \t]+/g, " ").replace(/\n{3,}/g, "\n\n").trim().slice(0, n);
+app.post("/api/italian/source", requireAuth, wrap(async (req, res) => {
+  const b = req.body;
+  const text = longText(b.text, 200000);
+  if (!text || !/\p{L}/u.test(text)) throw bad("text");
+  const link = String(b.link || "").trim();
+  if (link && !/^https:\/\/\S+$/i.test(link)) throw bad("link must start with https://");
+  const english = longText(b.english, 200000);
+  res.json(await istore.createSource({ title: clip(b.title, 150) || "Untitled · " + localDate(req), kind: clip(b.kind, 20), link: link.slice(0, 1000),
+    text, english, englishFrom: english ? (b.englishFrom === "Machine" ? "Machine" : "Human") : null, note: clip(b.note, 600) }, localDate(req)));
+}));
+app.patch("/api/italian/source/:id", requireAuth, wrap(async (req, res) => {
+  const b = req.body, f = {};
+  if ("archived" in b) f.archived = !!b.archived;
+  if ("title" in b) f.title = clip(b.title, 150);
+  if ("kind" in b) f.kind = clip(b.kind, 20);
+  if ("note" in b) f.note = clip(b.note, 600);
+  res.json(await istore.updateSource(req.params.id, f));
+}));
+// A screenshot of Italian text: read on the server with Tesseract (Italian model bundled, nothing leaves the server).
+let ocrWorker = null, ocrBusy = Promise.resolve();
+async function ocr(buf) {
+  if (!ocrWorker) {
+    const { createWorker } = require("tesseract.js");
+    const langPath = require("path").join(require("path").dirname(require.resolve("@tesseract.js-data/ita/package.json")), "4.0.0_best_int");
+    ocrWorker = createWorker("ita", 1, { langPath, cacheMethod: "none", gzip: true, logger: () => {}, errorHandler: () => {} });
+  }
+  const w = await ocrWorker;
+  const run = ocrBusy.then(() => w.recognize(buf));
+  ocrBusy = run.catch(() => {});
+  const r = await run;
+  return (r.data.text || "").replace(/-\n(?=\p{Ll})/gu, "").replace(/[ \t]+\n/g, "\n").trim();
+}
+app.post("/api/italian/ocr", requireAuth, express.raw({ type: ["image/png", "image/jpeg", "image/webp", "image/gif", "image/bmp"], limit: "10mb" }), wrap(async (req, res) => {
+  if (!Buffer.isBuffer(req.body) || req.body.length < 64) throw bad("not an image");
+  res.json({ text: (await ocr(req.body)).slice(0, 60000) });
 }));
 // Eric's side of assignments: requests to Claude (made on the next Italian brief), writing for the
 // teacher to correct, answers and quiz scores.

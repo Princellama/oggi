@@ -54,7 +54,7 @@
   const busy = async (btn, fn) => { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } };
 
   // ---------------- state ----------------
-  let D = { words: [], lessons: [], assignments: [], events: [], teacherPin: false };
+  let D = { words: [], lessons: [], assignments: [], events: [], sources: [], teacherPin: false };
   let loadErr = "";
   const byId = new Map();
   let reading = store.get("reader") || "";   // the last text in the reader, kept on this device
@@ -64,7 +64,7 @@
   let group = store.get("group") || "all";
   let calMonth = today().slice(0, 7);
   let calPick = today();
-  const OWNER_TABS = [["oggi", "Oggi"], ["parole", "Parole"], ["leggi", "Leggi"], ["compiti", "Compiti"], ["calendario", "Calendario"]];
+  const OWNER_TABS = [["oggi", "Oggi"], ["parole", "Parole"], ["leggi", "Leggi"], ["fonti", "Fonti"], ["compiti", "Compiti"], ["calendario", "Calendario"]];
   const TEACHER_TABS = [["compiti", "Compiti"], ["parole", "Parole"], ["calendario", "Calendario"]];
   const tabs = () => (TEACHER ? TEACHER_TABS : OWNER_TABS);
 
@@ -173,13 +173,23 @@
       w.note ? h("p", { class: "tt-note", text: w.note }) : null,
       phrases.length ? h("p", { class: "tt-links", text: "In: " + phrases.map((x) => x.italian).join(" · ") }) : null,
       parts.length ? h("p", { class: "tt-links", text: "Words: " + parts.map((x) => x.italian).join(" · ") }) : null,
-      h("p", { class: "tt-meta", text: `Seen ${w.times || 0}× · since ${w.first ? fmtDay(w.first) : "—"} · ${w.status}` })].filter(Boolean));
+      h("p", { class: "tt-meta", text: `Seen ${w.times || 0}× · since ${w.first ? fmtDay(w.first) : "—"} · ${w.status}` }),
+      ...tipSightings(w)].filter(Boolean));
     t.hidden = false;
     const r = el.getBoundingClientRect(), tw = Math.min(320, window.innerWidth - 24);
     t.style.width = tw + "px";
     t.style.left = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 12) + "px";
     const below = r.bottom + 8, th = t.offsetHeight;
     t.style.top = (below + th > window.innerHeight - 8 && r.top - th - 8 > 8 ? r.top - th - 8 : below) + "px";
+  }
+  function tipSightings(w) {
+    const all = TEACHER ? [] : sightings(w);
+    if (!all.length) return [];
+    const here = srcBox ? srcBox.s.id : null;
+    const pick = [...all.filter((o) => o.s.id !== here), ...all.filter((o) => o.s.id === here)].slice(0, 2);
+    return [h("p", { class: "tt-where", text: `Met in ${new Set(all.map((o) => o.s.id)).size} source${new Set(all.map((o) => o.s.id)).size === 1 ? "" : "s"}, ${all.length} line${all.length === 1 ? "" : "s"}` }),
+      ...pick.map((o) => sightingEl(o, w, true)),
+      h("button", { class: "tt-more it-linkbtn", type: "button", text: "Every place you met it →", onclick: (e) => { e.stopPropagation(); hideTip(); openWord = w.id; filter.q = ""; filter.status = ""; location.hash = "#parole"; setTimeout(() => { const el = document.querySelector(".it-row.open"); if (el) el.scrollIntoView({ block: "center" }); }, 60); } })];
   }
   function hideTip() { tip().hidden = true; tipFor = null; }
   document.addEventListener("mouseover", (e) => { const el = e.target.closest(".it-w"); if (el) showTip(el); else if (tipFor && !e.target.closest("#tip")) hideTip(); });
@@ -202,7 +212,7 @@
     const b = h("button", { class: "btn", type: "button", text: `Add “${word}”` });
     b.addEventListener("click", async () => {
       b.disabled = true;
-      try { await addWord(word, ""); closeAddPop(); paintReader(); } catch { b.disabled = false; toast("Couldn't add it. Try again."); }
+      try { await addWord(word, ""); closeAddPop(); paintReader(); paintSource(); } catch { b.disabled = false; toast("Couldn't add it. Try again."); }
     });
     addPop = h("div", { class: "it-addpop" }, b);
     document.body.append(addPop);
@@ -233,7 +243,7 @@
     Object.assign(a, r);
     return a;
   }
-  function reindex() { byId.clear(); for (const w of D.words) byId.set(w.id, w); IDX = null; }
+  function reindex() { byId.clear(); for (const w of D.words) byId.set(w.id, w); IDX = null; OCC = null; for (const x of D.sources || []) x._cov = null; }
 
   // ---------------- top: tabs ----------------
   function topNav() {
@@ -368,6 +378,7 @@
     }));
     const clear = h("button", { class: "textlink it-linkbtn", type: "button", text: "Clear" });
     clear.addEventListener("click", () => { readerBox.value = ""; reading = ""; store.set("reader", ""); paintReader(); });
+    const keep = h("button", { class: "btn ghost", type: "button", text: "Save to Fonti", onclick: () => { if (!readerBox.value.trim()) { toast("Paste something first."); return; } pendingSrc = readerBox.value; srcAdd = true; openSource = null; location.hash = "#fonti"; } });
     const up = h("button", { class: "btn ghost", type: "button", text: "Upload PDF or text" });
     up.addEventListener("click", () => file.click());
     paintReader();
@@ -376,7 +387,7 @@
       h("section", { class: "it-sec first" },
         h("div", { class: "it-head" }, h("h2", { class: "sec", text: "Reader" }), legend()),
         h("p", { class: "quiet it-help", text: "Words you already have are underlined: hover or tap one for its meaning. Tap a plain word to add it." }),
-        readerBox, h("div", { class: "it-tools" }, up, wrote, send, clear, file), readerStats, readerOut),
+        readerBox, h("div", { class: "it-tools" }, up, wrote, keep, send, clear, file), readerStats, readerOut),
       texts.length ? h("section", { class: "it-sec" }, h("h2", { class: "sec", text: "Reading from " + teacherName() + " and Claude" }),
         h("ul", { class: "it-todo" }, ...texts.map((a) => h("li", {}, h("button", { class: "it-todo-a it-linkbtn", type: "button", onclick: () => { readerBox.value = a.body; reading = a.body; store.set("reader", reading); paintReader(); window.scrollTo({ top: 0, behavior: "smooth" }); } },
           h("span", { class: "it-kind k-text", text: a.from === "Teacher" ? teacherName() : a.from }), h("b", { text: a.title }), h("span", { class: "quiet", text: "Open in the reader" })))))) : null);
@@ -519,6 +530,7 @@
         w.note ? h("p", {}, h("span", { class: "k", text: "Note" }), h("span", { text: w.note })) : null,
         phrases.length ? h("p", {}, h("span", { class: "k", text: "In phrases" }), ...phrases.map(link)) : null,
         parts.length ? h("p", {}, h("span", { class: "k", text: "Words in it" }), ...parts.map(link)) : null,
+        ...(TEACHER ? [] : (() => { const all = sightings(w); return all.length ? [h("div", { class: "it-where" }, h("span", { class: "k", text: "Where you met it" }), ...all.slice(0, 12).map((o) => sightingEl(o, w, false)), all.length > 12 ? h("span", { class: "quiet", text: `and ${all.length - 12} more` }) : null)] : []; })()),
         h("p", {}, h("span", { class: "k", text: "Seen" }), h("span", { text: `${w.times || 0} day${w.times === 1 ? "" : "s"} · first ${w.first ? fmtDay(w.first) : "—"} · last ${w.last ? fmtDay(w.last) : "—"}` + (lessons.length ? " · lessons: " + lessons.map((l) => fmtDay(l.date)).join(", ") : "") })),
         url ? ext(h("a", { class: "textlink", href: url, text: "Open in Notion" })) : null));
     }
@@ -797,6 +809,236 @@
     claudeEl.hidden = !kids.length;
   }
 
+  // ---------------- Fonti: sources and the universe of words ----------------
+  // Every transcript, PDF, screenshot or article Eric adds is kept as text. Its lines are indexed against
+  // his words, so any word can show the sentences where he met it.
+  const KINDS = ["Video", "PDF", "Screenshot", "Lesson", "Article", "Song", "Book", "Conversation", "Other"];
+  const KIND_IT = { Video: "Video", PDF: "PDF", Screenshot: "Screenshot", Lesson: "Lezione", Article: "Articolo", Song: "Canzone", Book: "Libro", Conversation: "Conversazione", Other: "Altro" };
+  let OCC = null, pendingSrc = "";           // word id → [{ s: source, i: line index, t: line, en }]
+  let openSource = null, srcKind = "", showEn = store.get("showEn") !== false, srcBox = null, srcAdd = false;
+  function segments(src) {
+    if (src._segs) return src._segs;
+    const lines = src.text.split("\n"), en = src.english ? src.english.split("\n") : null;
+    const aligned = en && Math.abs(en.length - lines.length) <= 1;
+    const out = [];
+    lines.forEach((l, i) => {
+      if (!l.trim()) { out.push({ t: "", en: "" }); return; }
+      if (l.length <= 320) { out.push({ t: l, en: aligned ? en[i] || "" : "" }); return; }
+      for (const s of l.split(/(?<=[.!?…»])\s+/)) if (s.trim()) out.push({ t: s, en: "" });
+    });
+    src._segs = out;
+    src._aligned = !!aligned;
+    return out;
+  }
+  function buildOcc() {
+    OCC = new Map();
+    for (const src of D.sources || []) {
+      segments(src).forEach((seg, i) => {
+        if (!seg.t) return;
+        const ids = new Set();
+        for (const r of analyse(seg.t)) if (r.w) { ids.add(r.w.id); for (const p of r.w.parts || []) ids.add(p); }
+        for (const id of ids) { if (!OCC.has(id)) OCC.set(id, []); OCC.get(id).push({ s: src, i, t: seg.t, en: seg.en }); }
+      });
+    }
+  }
+  const sightings = (w) => { if (!OCC) buildOcc(); return OCC.get(w.id) || []; };
+  function goSource(src, line) {
+    openSource = src.id; srcLine = line == null ? null : line; keepSource = true;
+    hideTip();
+    if (location.hash === "#fonti") { keepSource = false; render(); window.scrollTo(0, 0); } else location.hash = "#fonti";
+  }
+  let srcLine = null, keepSource = false;
+  // One line where a word was met, with the source it came from.
+  function sightingEl(o, w, compact) {
+    const el = h("button", { class: "it-seen", type: "button", onclick: (e) => { e.stopPropagation(); goSource(o.s, o.i); } },
+      h("span", { class: "it-kind k-src k-" + o.s.kind.toLowerCase(), text: KIND_IT[o.s.kind] || o.s.kind }),
+      h("span", { class: "it-seen-t", lang: "it" }, ...markIn(o.t, w, compact ? 140 : 400)),
+      o.en && !compact ? h("span", { class: "it-seen-en", text: o.en }) : null,
+      h("span", { class: "it-seen-src", text: o.s.title }));
+    return el;
+  }
+  // The line with the word itself in bold.
+  function markIn(text, w, max) {
+    const runs = analyse(text);
+    const ids = new Set([w.id]);
+    let hit = runs.findIndex((r) => r.w && ids.has(r.w.id));
+    if (hit < 0) hit = runs.findIndex((r) => r.w && (r.w.parts || []).includes(w.id));
+    let start = 0, len = 0;
+    if (text.length > max && hit >= 0) { for (let k = 0; k < hit; k++) start += runs[k].t.length; start = Math.max(0, start - Math.floor(max / 3)); }
+    const out = [];
+    let pos = 0;
+    runs.forEach((r, k) => {
+      const a = pos, b = pos + r.t.length; pos = b;
+      if (b <= start || len >= max) return;
+      const t = r.t.slice(Math.max(0, start - a)), piece = t.slice(0, max - len); len += piece.length;
+      out.push(k === hit ? h("b", { text: piece }) : piece);
+    });
+    if (start > 0) out.unshift("…");
+    if (start + len < text.length) out.push("…");
+    return out;
+  }
+  // How much of a text is already Eric's: word tokens by status, and the distinct unknown words.
+  function coverage(text) {
+    const c = { Known: 0, Learning: 0, New: 0, none: 0, total: 0 }, unknown = new Set();
+    for (const r of analyse(text)) {
+      if (r.w) { const n = (r.t.match(TOKEN) || []).length; c[r.w.status] = (c[r.w.status] || 0) + n; c.total += n; }
+      else if (r.unknown) { c.none += 1; c.total += 1; unknown.add(norm(r.t)); }
+    }
+    c.unknown = unknown.size;
+    return c;
+  }
+  function covBar(c) {
+    const pct = (n) => (c.total ? (n / c.total) * 100 : 0).toFixed(1) + "%";
+    return h("div", { class: "it-cov", title: `${c.Known} known · ${c.Learning} learning · ${c.New} new · ${c.none} not in your index (words)` },
+      h("i", { class: "c-known", style: "width:" + pct(c.Known) }), h("i", { class: "c-learning", style: "width:" + pct(c.Learning) }),
+      h("i", { class: "c-new", style: "width:" + pct(c.New) }));
+  }
+  function fonti() {
+    const srcs = D.sources || [];
+    if (openSource) { const s = srcs.find((x) => x.id === openSource); if (s) return sourceView(s); openSource = null; }
+    // the universe: every word met in any source
+    if (!OCC) buildOcc();
+    const met = D.words.filter((w) => OCC.has(w.id));
+    const metKnown = met.filter((w) => w.status === "Known").length, metLearning = met.filter((w) => w.status === "Learning").length;
+    const counts = new Map(KINDS.map((k) => [k, 0]));
+    for (const s of srcs) counts.set(s.kind, (counts.get(s.kind) || 0) + 1);
+    const chips = h("div", { class: "it-seg it-kinds", role: "group", "aria-label": "Kind of source" },
+      h("button", { type: "button", class: "it-segb", "aria-pressed": String(!srcKind), text: "All · " + srcs.length, onclick: () => { srcKind = ""; render(); } }),
+      ...KINDS.filter((k) => counts.get(k)).map((k) => h("button", { type: "button", class: "it-segb", "aria-pressed": String(srcKind === k), text: (KIND_IT[k] || k) + " · " + counts.get(k), onclick: () => { srcKind = k; render(); } })));
+    const list = srcs.filter((s) => !srcKind || s.kind === srcKind);
+    const universe = met.slice().sort((a, b) => sightings(b).length - sightings(a).length).slice(0, 160);
+    const max = Math.max(1, ...universe.map((w) => sightings(w).length));
+    return h("div", {},
+      h("section", { class: "it-sec first" },
+        h("div", { class: "it-head" }, h("h2", { class: "sec", text: "Le tue fonti" }), legend()),
+        h("p", { class: "quiet it-help", text: "Video transcripts, PDFs, screenshots, articles: everything you read or hear. Your words light up in colour; tap one to see every sentence where you met it." }),
+        addSourceForm(),
+        h("div", { class: "it-stats it-ustats" }, stat(srcs.length, srcs.length === 1 ? "source" : "sources"), stat(met.length, "of your words met"), stat(metKnown, "known"), stat(metLearning, "learning")),
+        srcs.length > 1 ? chips : null,
+        h("ul", { class: "it-srcs" }, ...list.map(sourceCard)),
+        !srcs.length ? h("p", { class: "quiet it-empty", text: "No sources yet. Add a transcript, a PDF or a screenshot above." }) : null),
+      universe.length ? h("section", { class: "it-sec" },
+        h("div", { class: "it-head" }, h("h2", { class: "sec", text: "L'universo" }), h("span", { class: "quiet", text: "sized by how many lines you've met them in" })),
+        h("div", { class: "it-cloud" }, h("div", { class: "it-cgw" }, ...universe.map((w) => h("span", { class: "it-cw it-w s-" + w.status.toLowerCase(), "data-id": w.id, tabindex: "0", lang: "it",
+          style: `font-size:${14 + Math.round((Math.log(sightings(w).length + 1) / Math.log(max + 1)) * 26)}px`, text: w.italian }))))) : null);
+  }
+  function sourceCard(s) {
+    const c = s._cov || (s._cov = coverage(s.text));
+    const known = c.total ? Math.round(((c.Known + c.Learning + c.New) / c.total) * 100) : 0;
+    return h("li", {}, h("button", { class: "it-srccard", type: "button", onclick: () => goSource(s) },
+      h("div", { class: "it-srchead" }, h("span", { class: "it-kind k-src k-" + s.kind.toLowerCase(), text: KIND_IT[s.kind] || s.kind }), h("b", { text: s.title }),
+        h("span", { class: "quiet", text: s.added ? fmtDay(s.added) : "" })),
+      covBar(c),
+      h("span", { class: "quiet it-srcmeta", text: `${known}% of its words are in your index · ${c.unknown} not yet` + (s.english ? " · English ✓" : "") })));
+  }
+  function addSourceForm() {
+    const det = h("details", { class: "it-addsrc" }); if (srcAdd) det.open = true;
+    det.addEventListener("toggle", () => { srcAdd = det.open; });
+    const kind = h("select", { class: "it-sel", "aria-label": "Kind" }, ...KINDS.map((k) => h("option", { value: k, text: KIND_IT[k] === k ? k : `${KIND_IT[k]} · ${k}` })));
+    const title = h("input", { class: "it-in", type: "text", placeholder: "Titolo · title", "aria-label": "Title", maxlength: "150" });
+    const link = h("input", { class: "it-in en", type: "url", placeholder: "link (https://…, optional)", "aria-label": "Link" });
+    const it = h("textarea", { class: "it-text", rows: "7", lang: "it", spellcheck: "false", placeholder: "Il testo in italiano. For a video, paste its transcript (YouTube: ⋯ › Show transcript, or a Language Reactor export). One line per subtitle keeps it lined up with the English." });
+    if (pendingSrc) { it.value = pendingSrc; pendingSrc = ""; }
+    const en = h("textarea", { class: "it-text en", rows: "4", placeholder: "English, line by line (optional). Leave it empty and Claude can translate it." });
+    const help = h("p", { class: "quiet it-help" });
+    const file = h("input", { type: "file", accept: "application/pdf,.pdf,image/*,text/plain,.txt,.srt,.vtt", hidden: true });
+    const up = h("button", { class: "btn ghost", type: "button", text: "Upload a PDF, screenshot or subtitle file", onclick: () => file.click() });
+    file.addEventListener("change", async () => {
+      const f = file.files[0]; file.value = "";
+      if (!f) return;
+      up.disabled = true;
+      try {
+        if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)) {
+          help.textContent = "Reading the PDF…";
+          const r = await api("POST", "/api/italian/pdf", null, { type: "application/pdf", body: f });
+          it.value = r.text || ""; kind.value = "PDF";
+          help.textContent = r.text ? `${r.pages} page${r.pages === 1 ? "" : "s"} read.` : "That PDF has no text in it (a scan?). Take screenshots of the pages instead.";
+        } else if (/^image\//.test(f.type)) {
+          help.textContent = "Reading the words in the screenshot… (a few seconds)";
+          const r = await api("POST", "/api/italian/ocr", null, { type: f.type, body: f });
+          it.value = (it.value ? it.value + "\n\n" : "") + (r.text || ""); kind.value = "Screenshot";
+          help.textContent = r.text ? "Read. Check it below and fix anything the scan got wrong." : "No text found in that image.";
+        } else {
+          let t = await f.text();
+          if (/\.(srt|vtt)$/i.test(f.name)) { t = t.replace(/^WEBVTT.*$/m, "").replace(/^\d+\s*$/gm, "").replace(/^[\d:.,]+\s*-->.*$/gm, "").replace(/<[^>]+>/g, "").replace(/\n{2,}/g, "\n").trim(); kind.value = "Video"; }
+          it.value = t; help.textContent = "";
+        }
+        if (!title.value) title.value = f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ").slice(0, 150);
+      } catch { help.textContent = "Couldn't read that file."; }
+      up.disabled = false;
+    });
+    const save = h("button", { class: "btn", type: "submit", text: "Save source" });
+    const form = h("form", { class: "it-srcform", onsubmit: async (e) => {
+      e.preventDefault();
+      if (!it.value.trim()) { help.textContent = "Add the Italian text first."; return; }
+      if (link.value && !/^https:\/\//i.test(link.value.trim())) { help.textContent = "The link has to start with https://"; return; }
+      await busy(save, async () => {
+        try {
+          const rows = await api("POST", "/api/italian/source", { title: title.value.trim(), kind: kind.value, link: link.value.trim(), text: it.value, english: en.value });
+          D.sources = [...rows, ...(D.sources || [])]; OCC = null; srcAdd = false;
+          toast(rows.length > 1 ? `Saved in ${rows.length} parts` : "Saved");
+          goSource(rows[0]);
+        } catch (err) { help.textContent = "Couldn't save it: " + err.message; }
+      });
+    } }, h("div", { class: "it-add" }, kind, title), link, it, en, h("div", { class: "it-tools" }, up, save, file), help);
+    det.append(h("summary", { class: "btn ghost", text: "+ Aggiungi una fonte" }), form);
+    return det;
+  }
+  function sourceView(s) {
+    const segs = segments(s);
+    const c = s._cov || (s._cov = coverage(s.text));
+    const body = h("div", { class: "it-src" + (showEn && s.english ? " with-en" : ""), lang: "it" });
+    srcBox = { s, body };
+    paintSource();
+    const enBtn = s.english ? h("button", { class: "it-segb", type: "button", "aria-pressed": String(showEn), text: "English", onclick: (e) => { showEn = !showEn; store.set("showEn", showEn); e.currentTarget.setAttribute("aria-pressed", String(showEn)); body.classList.toggle("with-en", showEn); } }) : null;
+    const seen = h("button", { class: "btn ghost", type: "button", text: "I studied this today — count its words" });
+    seen.addEventListener("click", () => busy(seen, async () => {
+      const ids = [...new Set(analyse(s.text).filter((x) => x.w).map((x) => x.w.id))].slice(0, 150);
+      if (!ids.length) { toast("None of your words are in it yet."); return; }
+      try { const rows = await api("POST", "/api/italian/seen", { ids }); for (const r of rows) { const w = byId.get(r.id); if (w) Object.assign(w, r); } toast(`Counted ${ids.length} word${ids.length === 1 ? "" : "s"} for today`); }
+      catch { toast("Couldn't count them. Try again."); }
+    }));
+    const ask = h("button", { class: "btn ghost", type: "button", text: "Ask Claude: add its new words" + (s.english ? "" : " and translate") });
+    ask.addEventListener("click", () => busy(ask, async () => {
+      try {
+        const a = await api("POST", "/api/italian/assign", { kind: "Request", title: "New words from “" + s.title.slice(0, 80) + "”",
+          body: `[Source] From my Italian source “${s.title}” (Italian Sources in Notion${s.url ? ", " + s.url : ""}): add the words and phrases I don't have yet to my word index, with meanings, forms and, as the Example, the line where I met it.` + (s.english ? "" : " Then fill its English line by line (English source: Machine).") });
+        D.assignments.unshift(a); toast("Queued for the next Italian brief");
+      } catch { toast("Couldn't queue it. Try again."); }
+    }));
+    const archive = h("button", { class: "textlink it-linkbtn", type: "button", text: "Remove from Fonti", onclick: async (e) => {
+      if (e.currentTarget.dataset.sure !== "1") { e.currentTarget.dataset.sure = "1"; e.currentTarget.textContent = "Tap again to remove"; return; }
+      try { await api("PATCH", "/api/italian/source/" + s.id, { archived: true }); D.sources = D.sources.filter((x) => x.id !== s.id); OCC = null; openSource = null; render(); toast("Removed (kept in Notion, archived)"); }
+      catch { toast("Couldn't remove it."); }
+    } });
+    const link = safeUrl(s.link);
+    const view = h("section", { class: "it-sec first" },
+      h("button", { class: "textlink it-linkbtn", type: "button", text: "← Tutte le fonti", onclick: () => { openSource = null; srcBox = null; render(); window.scrollTo(0, 0); } }),
+      h("div", { class: "it-srchead big" }, h("span", { class: "it-kind k-src k-" + s.kind.toLowerCase(), text: KIND_IT[s.kind] || s.kind }), h("h2", { class: "it-srctitle", text: s.title })),
+      h("p", { class: "quiet it-help" }, `Added ${s.added ? fmtDay(s.added) : ""} · ${c.total} words · ${c.unknown} not in your index yet`,
+        link ? " · " : null, link ? ext(h("a", { class: "textlink", href: link, text: s.kind === "Video" ? "Watch" : "Open" })) : null),
+      covBar(c),
+      h("div", { class: "it-head" }, legend(), enBtn ? h("div", { class: "it-seg" }, enBtn) : null),
+      h("p", { class: "quiet it-help", text: "Coloured words are yours: tap one for its meaning and everywhere you've met it. Tap a plain word to add it." }),
+      body, h("div", { class: "it-tools" }, seen, ask, archive));
+    if (srcLine != null) {
+      const ln = srcLine; srcLine = null;
+      requestAnimationFrame(() => { const el = body.querySelector(`[data-line="${ln}"]`); if (el) { el.classList.add("flash"); el.scrollIntoView({ block: "center" }); } });
+    }
+    return view;
+  }
+  function paintSource() {
+    if (!srcBox) return;
+    const { s, body } = srcBox;
+    const kids = segments(s).map((seg, i) => {
+      if (!seg.t) return h("div", { class: "it-sl gap" });
+      const t = h("div", { class: "it-slt", lang: "it" });
+      renderItalian(t, seg.t, true);
+      return h("div", { class: "it-sl", "data-line": String(i) }, t, seg.en ? h("div", { class: "it-sle", lang: "en", text: seg.en }) : null);
+    });
+    body.replaceChildren(...kids);
+  }
+
   // ---------------- render ----------------
   function lessonsList() {
     const ls = D.lessons.filter((l) => l.session !== "Self-study").slice(0, 12);
@@ -814,11 +1056,12 @@
     hideTip(); closeAddPop();
     const main = $("#main");
     if (loadErr) { main.replaceChildren(h("p", { class: "it-err", text: loadErr })); return; }
-    readerOut = null; cloudEl = null; listEl = null; claudeEl = null;
+    readerOut = null; cloudEl = null; listEl = null; claudeEl = null; srcBox = null;
     const parts = [header(), topNav()];
     if (tab === "oggi") parts.push(claudeBar(), quickAdd(), dueNow(), selfStudy(), lessonsList());
     else if (tab === "parole") parts.push(TEACHER ? quickAdd() : null, cloud(), wordList());
     else if (tab === "leggi") parts.push(reader());
+    else if (tab === "fonti") parts.push(fonti());
     else if (tab === "compiti") parts.push(...compiti());
     else if (tab === "calendario") parts.push(...calendar(), TEACHER ? null : lessonsList());
     main.replaceChildren(...parts.filter(Boolean));
@@ -826,6 +1069,8 @@
   function route() {
     const k = location.hash.slice(1);
     tab = tabs().some(([t]) => t === k) ? k : tabs()[0][0];
+    if (!keepSource) openSource = null;   // the Fonti tab opens on the list; a sighting link opens its source
+    keepSource = false;
     render();
     window.scrollTo(0, 0);
   }
@@ -852,7 +1097,7 @@
   }
 
   async function load() {
-    try { D = { assignments: [], events: [], ...(await api("GET", BASE)) }; loadErr = ""; }
+    try { D = { assignments: [], events: [], sources: [], ...(await api("GET", BASE)) }; loadErr = ""; }
     catch (e) {
       if (e.message === "pin" || e.message === "signin") return;
       loadErr = "Couldn't load the words from Notion. Is the Italian page shared with the oggi integration?";
