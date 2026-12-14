@@ -141,6 +141,29 @@
     return out;
   }
   // Render Italian text with the known words underlined; returns {known, total, distinct}.
+  // ---------------- vocabulary level (Language Reactor style) ----------------
+  // italian-freq.json: the 12,000 most frequent Italian words (FrequencyWords, OpenSubtitles 2018, MIT).
+  // Words ranked inside Eric's level count as known even without a row in his index; the next band up is
+  // "worth learning" (purple); anything rarer is dimmed.
+  let FREQ = null;
+  const COMMON = 12000;
+  let level = Number(store.get("level")) || 0;
+  let greenKnown = store.get("greenKnown") !== false, dimRare = store.get("dimRare") !== false;
+  const rankOf = (t) => (FREQ ? FREQ.get(norm(t)) || 0 : 0);
+  function band(t) {
+    const r = rankOf(t);
+    if (!r && t.length <= 2 && level >= 100) return "lv";   // elided articles and pronouns: l', d', c', m', s'
+    if (r && r <= level) return "lv";
+    if (r && r <= COMMON) return "common";
+    return "rare";
+  }
+  async function loadFreq() {
+    if (FREQ || TEACHER) return;
+    try { const list = await (await fetch("/italian-freq.json", { credentials: "same-origin" })).json(); FREQ = new Map(list.map((w, i) => [w, i + 1])); }
+    catch { FREQ = new Map(); }
+    for (const x of D.sources || []) x._cov = null;
+    if (tab === "leggi" || tab === "fonti") render();
+  }
   function renderItalian(el, text, addable) {
     const runs = analyse(text), frag = document.createDocumentFragment();
     let known = 0, total = 0;
@@ -149,7 +172,13 @@
       if (r.w) {
         const n = (r.t.match(TOKEN) || []).length; known += n; total += n; distinct.add(r.w.id);
         frag.append(h("span", { class: "it-w s-" + (r.w.status || "New").toLowerCase(), "data-id": r.w.id, tabindex: "0", text: r.t }));
-      } else if (r.unknown) { total += 1; frag.append(addable ? h("span", { class: "it-u", text: r.t }) : document.createTextNode(r.t)); }
+      } else if (r.unknown) {
+        total += 1;
+        if (!addable) { frag.append(document.createTextNode(r.t)); continue; }
+        const b = FREQ ? band(r.t) : "";
+        if (b === "lv") known += 1;
+        frag.append(h("span", { class: "it-u" + (b ? " b-" + b : ""), text: r.t }));
+      }
       else frag.append(document.createTextNode(r.t));
     }
     el.replaceChildren(frag);
@@ -209,12 +238,25 @@
   function offerAdd(el) {
     closeAddPop();
     const word = el.textContent;
+    const rk = rankOf(word);
     const b = h("button", { class: "btn", type: "button", text: `Add “${word}”` });
     b.addEventListener("click", async () => {
       b.disabled = true;
       try { await addWord(word, ""); closeAddPop(); paintReader(); paintSource(); } catch { b.disabled = false; toast("Couldn't add it. Try again."); }
     });
-    addPop = h("div", { class: "it-addpop" }, b);
+    // "I know it": into the index as Known, so it turns green everywhere.
+    const k = h("button", { class: "btn ghost", type: "button", text: "I know it" });
+    k.addEventListener("click", async () => {
+      k.disabled = b.disabled = true;
+      try {
+        const res = await addWord(word, "");
+        const w = byId.get(res.word.id);
+        if (w && w.status !== "Known") await setStatus(w, "Known");
+        closeAddPop(); paintReader(); paintSource();
+      } catch { k.disabled = b.disabled = false; toast("Couldn't save it. Try again."); }
+    });
+    addPop = h("div", { class: "it-addpop" }, b, k,
+      h("span", { class: "it-rank", text: rk ? `#${rk.toLocaleString()} most common` + (rk <= level ? " · inside your level" : "") : "rare or a name" }));
     document.body.append(addPop);
     const r = el.getBoundingClientRect();
     addPop.style.left = Math.min(Math.max(12, r.left), window.innerWidth - 200) + "px";
@@ -386,6 +428,7 @@
     return h("div", {},
       h("section", { class: "it-sec first" },
         h("div", { class: "it-head" }, h("h2", { class: "sec", text: "Reader" }), legend()),
+        levelBar(render),
         h("p", { class: "quiet it-help", text: "Words you already have are underlined: hover or tap one for its meaning. Tap a plain word to add it." }),
         readerBox, h("div", { class: "it-tools" }, up, wrote, keep, send, clear, file), readerStats, readerOut),
       texts.length ? h("section", { class: "it-sec" }, h("h2", { class: "sec", text: "Reading from " + teacherName() + " and Claude" }),
@@ -809,6 +852,42 @@
     claudeEl.hidden = !kids.length;
   }
 
+  let levelOpen = false;
+  const BANDS = [0, 100, 200, 300, 500, 700, 1000, 1500, 2000, 3000, 4000, 5000, 7000];
+  const SAMPLE = "Ieri sera sono andato al mercato con mia sorella. Faceva freddo, ma il pane era ancora caldo e abbiamo comprato anche un po' di formaggio. Al ritorno ci siamo fermati in un piccolo bar: lei ha preso un caffè, io una cioccolata. Il cameriere ci ha raccontato che il locale apparteneva a suo nonno, e che la ricetta della cioccolata non è mai cambiata.";
+  function levelBar(onChange) {
+    if (TEACHER) return null;
+    const toggles = h("div", { class: "it-lvtog" },
+      h("label", {}, h("input", { type: "checkbox", checked: greenKnown || null, onchange: (e) => { greenKnown = e.target.checked; store.set("greenKnown", greenKnown); document.body.classList.toggle("lv-green", greenKnown); } }), " Known words in green"),
+      h("label", {}, h("input", { type: "checkbox", checked: dimRare || null, onchange: (e) => { dimRare = e.target.checked; store.set("dimRare", dimRare); document.body.classList.toggle("lv-dim", dimRare); } }), " Dim rare words"));
+    const head = h("div", { class: "it-lvhead" },
+      h("span", {}, h("b", { text: level ? `Your level: ${level.toLocaleString()} words` : "Your level: just starting" }),
+        h("span", { class: "quiet", text: " · plus the " + D.words.length + " in your index" })),
+      h("button", { class: "textlink it-linkbtn", type: "button", text: levelOpen ? "Done" : "Set level", onclick: () => { levelOpen = !levelOpen; onChange(); } }));
+    const key = h("div", { class: "it-lvkey" }, h("i", { class: "b-lv" }, "known"), h("i", { class: "b-common" }, "worth learning"), h("i", { class: "b-rare" }, "rare"));
+    if (!levelOpen) return h("div", { class: "it-lv" }, head, key);
+    if (!FREQ) { loadFreq(); return h("div", { class: "it-lv" }, head, h("p", { class: "quiet", text: "Loading the word list…" })); }
+    const list = [...FREQ.keys()];
+    const sample = (from, to) => { const out = []; for (let i = from; i < to && out.length < 6; i += Math.max(1, Math.floor((to - from) / 14))) { const w = list[i]; if (w && w.length > 3) out.push(w); } return out; };
+    const preview = h("div", { class: "it-read it-lvprev", lang: "it" });
+    const src = (D.sources || [])[0];
+    const previewText = src ? src.text.split("\n").filter((l) => l.trim()).slice(0, 8).join("\n") : SAMPLE;
+    const paintPreview = () => renderItalian(preview, previewText, true);
+    const rows = h("div", { class: "it-lvrows", role: "listbox", "aria-label": "Vocabulary level" }, ...BANDS.map((n, i) => {
+      const prev = i ? BANDS[i - 1] : 0;
+      return h("button", { type: "button", class: "it-lvrow" + (n === level ? " on" : "") + (n <= level ? " in" : ""), role: "option", "aria-selected": String(n === level), onclick: () => {
+        level = n; store.set("level", n);
+        for (const x of D.sources || []) x._cov = null;
+        onChange();
+      } }, h("span", { class: "it-lvn", text: String(n) }),
+        n === 0 ? h("span", { class: "it-lvw", text: "I'm just starting out" }) : h("span", { class: "it-lvw", lang: "it" }, ...sample(prev, n).map((w) => h("i", { text: w }))));
+    }));
+    paintPreview();
+    return h("div", { class: "it-lv open" }, head,
+      h("p", { class: "quiet it-help", text: "Tap the last row where you know all the words. Everything that common counts as known, without adding each one to your index." }),
+      h("div", { class: "it-lvgrid" }, rows, h("div", {}, h("p", { class: "it-lvcap", text: src ? "From “" + src.title + "”" : "Example" }), preview, toggles)));
+  }
+
   // ---------------- Fonti: sources and the universe of words ----------------
   // Every transcript, PDF, screenshot or article Eric adds is kept as text. Its lines are indexed against
   // his words, so any word can show the sentences where he met it.
@@ -882,16 +961,21 @@
     const c = { Known: 0, Learning: 0, New: 0, none: 0, total: 0 }, unknown = new Set();
     for (const r of analyse(text)) {
       if (r.w) { const n = (r.t.match(TOKEN) || []).length; c[r.w.status] = (c[r.w.status] || 0) + n; c.total += n; }
-      else if (r.unknown) { c.none += 1; c.total += 1; unknown.add(norm(r.t)); }
+      else if (r.unknown) {
+        c.total += 1;
+        const b = FREQ ? band(r.t) : "rare";
+        if (b === "lv") c.lv = (c.lv || 0) + 1;
+        else { c.none += 1; if (b === "common") { c.common = (c.common || 0) + 1; unknown.add(norm(r.t)); } else c.rare = (c.rare || 0) + 1; }
+      }
     }
     c.unknown = unknown.size;
     return c;
   }
   function covBar(c) {
     const pct = (n) => (c.total ? (n / c.total) * 100 : 0).toFixed(1) + "%";
-    return h("div", { class: "it-cov", title: `${c.Known} known · ${c.Learning} learning · ${c.New} new · ${c.none} not in your index (words)` },
-      h("i", { class: "c-known", style: "width:" + pct(c.Known) }), h("i", { class: "c-learning", style: "width:" + pct(c.Learning) }),
-      h("i", { class: "c-new", style: "width:" + pct(c.New) }));
+    return h("div", { class: "it-cov", title: `${c.Known + (c.lv || 0)} known · ${c.Learning} learning · ${c.New} new · ${c.common || 0} worth learning · ${c.rare || 0} rare (words)` },
+      h("i", { class: "c-known", style: "width:" + pct(c.Known) }), h("i", { class: "c-lv", style: "width:" + pct(c.lv || 0) }), h("i", { class: "c-learning", style: "width:" + pct(c.Learning) }),
+      h("i", { class: "c-new", style: "width:" + pct(c.New) }), h("i", { class: "c-common", style: "width:" + pct(c.common || 0) }));
   }
   function fonti() {
     const srcs = D.sources || [];
@@ -912,7 +996,7 @@
       h("section", { class: "it-sec first" },
         h("div", { class: "it-head" }, h("h2", { class: "sec", text: "Le tue fonti" }), legend()),
         h("p", { class: "quiet it-help", text: "Video transcripts, PDFs, screenshots, articles: everything you read or hear. Your words light up in colour; tap one to see every sentence where you met it." }),
-        addSourceForm(),
+        levelBar(render), addSourceForm(),
         h("div", { class: "it-stats it-ustats" }, stat(srcs.length, srcs.length === 1 ? "source" : "sources"), stat(met.length, "of your words met"), stat(metKnown, "known"), stat(metLearning, "learning")),
         srcs.length > 1 ? chips : null,
         h("ul", { class: "it-srcs" }, ...list.map(sourceCard)),
@@ -924,12 +1008,12 @@
   }
   function sourceCard(s) {
     const c = s._cov || (s._cov = coverage(s.text));
-    const known = c.total ? Math.round(((c.Known + c.Learning + c.New) / c.total) * 100) : 0;
+    const known = c.total ? Math.round(((c.Known + (c.lv || 0)) / c.total) * 100) : 0;
     return h("li", {}, h("button", { class: "it-srccard", type: "button", onclick: () => goSource(s) },
       h("div", { class: "it-srchead" }, h("span", { class: "it-kind k-src k-" + s.kind.toLowerCase(), text: KIND_IT[s.kind] || s.kind }), h("b", { text: s.title }),
         h("span", { class: "quiet", text: s.added ? fmtDay(s.added) : "" })),
       covBar(c),
-      h("span", { class: "quiet it-srcmeta", text: `${known}% of its words are in your index · ${c.unknown} not yet` + (s.english ? " · English ✓" : "") })));
+      h("span", { class: "quiet it-srcmeta", text: `${known}% known · ${c.unknown} common word${c.unknown === 1 ? "" : "s"} worth learning` + (s.english ? " · English ✓" : "") })));
   }
   function addSourceForm() {
     const det = h("details", { class: "it-addsrc" }); if (srcAdd) det.open = true;
@@ -939,6 +1023,18 @@
     const link = h("input", { class: "it-in en", type: "url", placeholder: "link (https://…, optional)", "aria-label": "Link" });
     const it = h("textarea", { class: "it-text", rows: "7", lang: "it", spellcheck: "false", placeholder: "Il testo in italiano. For a video, paste its transcript (YouTube: ⋯ › Show transcript, or a Language Reactor export). One line per subtitle keeps it lined up with the English." });
     if (pendingSrc) { it.value = pendingSrc; pendingSrc = ""; }
+    it.addEventListener("paste", (e) => {
+      const t = (e.clipboardData || window.clipboardData)?.getData("text") || "";
+      const rows = t.split(/\r?\n/).map((l) => l.split("\t")).filter((c) => c.length >= 2);
+      if (rows.length < 3 || rows.length < t.split(/\n/).filter((l) => l.trim()).length * 0.6) return;
+      const timed = rows.filter((c) => /^\s*(\d+s|\d+:\d\d(:\d\d)?)\s*$/.test(c[0]));
+      const body = (timed.length >= rows.length * 0.6 ? timed.map((c) => c.slice(1)) : rows.filter((c) => !/^(time|subtitle)$/i.test(c[0].trim())));
+      e.preventDefault();
+      it.value = body.map((c) => (c[0] || "").trim()).join("\n");
+      if (body.some((c) => (c[1] || "").trim())) { en.value = body.map((c) => (c[1] || "").trim()).join("\n"); }
+      kind.value = "Video";
+      help.textContent = `Read ${body.length} subtitle lines` + (en.value ? " with their English." : ".");
+    });
     const en = h("textarea", { class: "it-text en", rows: "4", placeholder: "English, line by line (optional). Leave it empty and Claude can translate it." });
     const help = h("p", { class: "quiet it-help" });
     const file = h("input", { type: "file", accept: "application/pdf,.pdf,image/*,text/plain,.txt,.srt,.vtt", hidden: true });
@@ -1015,11 +1111,12 @@
     const view = h("section", { class: "it-sec first" },
       h("button", { class: "textlink it-linkbtn", type: "button", text: "← Tutte le fonti", onclick: () => { openSource = null; srcBox = null; render(); window.scrollTo(0, 0); } }),
       h("div", { class: "it-srchead big" }, h("span", { class: "it-kind k-src k-" + s.kind.toLowerCase(), text: KIND_IT[s.kind] || s.kind }), h("h2", { class: "it-srctitle", text: s.title })),
-      h("p", { class: "quiet it-help" }, `Added ${s.added ? fmtDay(s.added) : ""} · ${c.total} words · ${c.unknown} not in your index yet`,
+      h("p", { class: "quiet it-help" }, `Added ${s.added ? fmtDay(s.added) : ""} · ${c.total} words · ${c.total ? Math.round(((c.Known + (c.lv || 0)) / c.total) * 100) : 0}% known · ${c.unknown} worth learning`,
         link ? " · " : null, link ? ext(h("a", { class: "textlink", href: link, text: s.kind === "Video" ? "Watch" : "Open" })) : null),
       covBar(c),
       h("div", { class: "it-head" }, legend(), enBtn ? h("div", { class: "it-seg" }, enBtn) : null),
-      h("p", { class: "quiet it-help", text: "Coloured words are yours: tap one for its meaning and everywhere you've met it. Tap a plain word to add it." }),
+      levelBar(render),
+      h("p", { class: "quiet it-help", text: "Underlined words are in your index: tap one for its meaning and everywhere you've met it. Purple words are common ones worth learning; tap any of them to add it." }),
       body, h("div", { class: "it-tools" }, seen, ask, archive));
     if (srcLine != null) {
       const ln = srcLine; srcLine = null;
@@ -1107,7 +1204,9 @@
       back.onclick = async (e) => { e.preventDefault(); await fetch("/auth/italian-teacher/signout", { method: "POST", credentials: "same-origin" }); showPin(); };
     }
     reindex();
+    document.body.classList.toggle("lv-green", greenKnown); document.body.classList.toggle("lv-dim", dimRare);
     if (tab) render(); else route();
+    loadFreq();
   }
   // Coming back from a Claude chat: read Notion again so new meanings and quizzes show.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && !document.activeElement?.matches("input, textarea")) load(); });

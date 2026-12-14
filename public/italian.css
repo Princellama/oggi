@@ -249,3 +249,33 @@ body.it { height: auto; min-height: 100%; overflow-x: hidden; }
 .tt-where { margin: 8px 0 0; font-size: 12px; color: rgba(244,239,228,.7); }
 .tt-more { display: block; margin-top: 6px; background: none; border: 0; padding: 0; font: 600 12.5px var(--sans); color: #F0C9B8; cursor: pointer; }
 .it-srctitle { font: 600 24px/1.2 var(--serif); color: var(--ink); margin: 0; flex: 1 1 100%; }
+
+/* ---- vocabulary level: known by level (green), worth learning (purple), rare (dim) ---- */
+:root { --b-common: #8E5BB5; }
+.lv-green .it-u.b-lv { color: var(--s-known); }
+.it-u.b-common { color: var(--b-common); }
+.lv-dim .it-u.b-rare { color: var(--grey); }
+.it-cov .c-lv { background: #9CC3A6; } .it-cov .c-common { background: #C9AEDD; }
+.it-lv { border: 1px solid var(--hair); border-radius: 12px; padding: 10px 14px; margin: 6px 0 16px; background: var(--bg); }
+.it-lvhead { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.it-lvkey { display: flex; gap: 14px; font-size: 12px; margin-top: 4px; }
+.it-lvkey i { font-style: normal; }
+.it-lvkey .b-lv { color: var(--s-known); } .it-lvkey .b-common { color: var(--b-common); } .it-lvkey .b-rare { color: var(--grey); }
+.it-lv.open .it-help { margin-top: 8px; }
+.it-lvgrid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 700px) { .it-lvgrid { grid-template-columns: 1fr; } }
+.it-lvrows { display: grid; gap: 4px; max-height: 420px; overflow-y: auto; padding-right: 4px; }
+.it-lvrow { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 8px; text-align: left; background: var(--wash); border: 1px solid transparent; border-radius: 8px; padding: 7px 10px; cursor: pointer; font: inherit; color: var(--ink); }
+.it-lvrow:hover { border-color: var(--hair); }
+.it-lvrow.in .it-lvw { color: var(--s-known); }
+.it-lvrow:not(.in) .it-lvw { color: var(--b-common); }
+.it-lvrow.on { border-color: var(--s-known); background: rgba(63, 125, 78, .08); }
+.it-lvn { font: 600 12px var(--sans); color: var(--soft); font-variant-numeric: tabular-nums; }
+.it-lvw { display: flex; flex-wrap: wrap; gap: 2px 12px; font: 15px var(--serif); }
+.it-lvw i { font-style: normal; }
+.it-lvcap { font: 600 12px var(--sans); color: var(--soft); margin: 0 0 6px; }
+.it-lvprev { font-size: 16px; line-height: 1.7; max-height: 300px; overflow-y: auto; margin: 0 0 10px; }
+.it-lvtog { display: grid; gap: 6px; font-size: 13.5px; }
+.it-lvtog input { accent-color: var(--s-known); margin-right: 4px; }
+.it-addpop { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: 280px; background: var(--bg); border: 1px solid var(--hair); border-radius: 10px; padding: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
+.it-rank { flex-basis: 100%; font-size: 11.5px; color: var(--soft); }
