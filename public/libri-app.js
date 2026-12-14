@@ -61,7 +61,7 @@
       for (const b of list) {
         const ribbon = st === "Reading" && b.chapterNo ? "Ch " + b.chapterNo : st === "Finished" ? "✓" : null;
         const pl = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-        const counts = [b.takeaways ? pl(b.takeaways, "idea") : null, b.captured ? pl(b.captured, "line") : null, b.applied ? `${b.applied} applied` : null, b.quizCount ? "Quiz" : null].filter(Boolean);
+        const counts = [b.clubCount ? "Club" : null, b.takeaways ? pl(b.takeaways, "idea") : null, b.captured ? pl(b.captured, "line") : null, b.applied ? `${b.applied} applied` : null, b.quizCount ? "Quiz" : null].filter(Boolean);
         grid.append(h("a", { class: "book", href: "/libri/" + b.id, onclick: (ev) => { ev.preventDefault(); open(b.id); } },
           cover(b, ribbon),
           h("span", { class: "t", text: shortTitle(b.title) }),
@@ -88,11 +88,12 @@
           b.format ? h("span", { class: "chip", text: b.format }) : null,
           b.quizBest != null ? h("span", { class: "chip", text: `Quiz best ${b.quizBest}%` }) : null))));
     if (guide.characters.length) main.append(cast(guide.characters, b));
-    const tabs = [["takeaways", "Ideas", takeaways.length], ["mine", "My lines", mine.length], ["notes", "Notes", log.length], ["quiz", "Quiz", quiz.length]];
-    main.append(h("nav", { class: "tabs" }, tabs.map(([k, t, n]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), onclick: () => { S.tab = k; S.quiz = null; render(); } }, t, n ? h("b", { text: String(n) }) : null))));
+    const tabs = [["takeaways", "Ideas", takeaways.length], ["mine", "My lines", mine.length], ["notes", "Notes", log.length], ["quiz", "Quiz", quiz.length], ["club", "Book Club", (S.book.club || []).length]];
+    main.append(h("nav", { class: "tabs" }, tabs.map(([k, t, n]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), onclick: () => { S.tab = k; S.quiz = null; if (window.OggiSay) window.OggiSay.again(); render(); } }, t, n ? h("b", { text: String(n) }) : null))));
     if (S.tab === "takeaways") ideas(main, takeaways, b, guide.places);
     else if (S.tab === "mine") lines(main, mine, b);
     else if (S.tab === "notes") notes(main, log);
+    else if (S.tab === "club") club(main, b);
     else quizView(main, quiz, quizLocked, b);
   }
   function appliedBox(a) {
@@ -158,6 +159,76 @@
       d.notes ? h("p", { text: d.notes }) : null,
       d.apply ? h("p", { class: "told" }, h("b", { text: d.point ? "Roger asked about: " : "You told Roger: " }), d.point ? d.point : d.apply) : null,
       d.apply && d.point ? h("p", { class: "told" }, h("b", { text: "You said: " }), d.apply) : null));
+  }
+
+  // ---------------- Book Club ----------------
+  // Roger hosts: one question at a time from the chapters Eric has read. He answers first (saved to the
+  // book in Notion), then Roger gives his take and another reader's view. "Keep talking" opens Claude.
+  const claudeUrl = (q) => "https://claude.ai/new?q=" + encodeURIComponent(q);
+  function clubPrompt(b, extra) {
+    const where = b.status === "Finished" ? "I've finished it." : b.chapterNo ? `I'm on chapter ${b.chapterNo}, so don't spoil anything from chapter ${b.chapterNo} on.` : "";
+    return `Let's have a book club discussion about "${b.title}" by ${b.author}. ${where} Ask me one question at a time, wait for my answer, then give me your honest opinion and another reader's view, and ask the next question.` + (extra ? "\n\n" + extra : "");
+  }
+  function rogerSays(label, text, cls) {
+    const say = window.OggiSay ? window.OggiSay(text) : document.createTextNode(text);
+    return h("div", { class: "roger club-say" + (cls ? " " + cls : "") }, h("img", { src: "/icons/roger.svg", alt: "" }), h("div", { class: "say" }, h("small", { text: label }), say));
+  }
+  function club(main, b) {
+    const qs = S.book.club || [], locked = S.book.clubLocked || 0;
+    const talk = (extra) => h("a", { class: "textlink", href: claudeUrl(clubPrompt(b, extra)), target: "_blank", rel: "noopener", text: "Talk it through with Claude now ↗" });
+    if (!qs.length) {
+      const asked = b.clubStatus === "Requested";
+      main.append(rogerSays("Book Club", asked
+        ? "Your Book Club is on the list. Claude writes the questions the next time it updates Libri; they'll appear here."
+        : locked ? `The questions open as you read. ${locked} waiting for the chapters ahead.` : `Shall we start a Book Club on ${shortTitle(b.title)}? I'll ask you questions, you tell me what you think, and I'll tell you what I think.`),
+        h("div", { class: "co-acts club-acts" }, talk(),
+          asked || locked ? h("span") : h("button", { class: "btn", type: "button", text: "Start the Book Club", onclick: async (ev) => {
+            ev.target.disabled = true;
+            try { await api("POST", `/api/libri/${b.id}/club`, {}); b.clubStatus = "Requested"; toast("Requested. Claude writes it on the next Libri run."); render(); }
+            catch { ev.target.disabled = false; toast("Couldn't save to Notion."); }
+          } })));
+      return;
+    }
+    if (S.club == null || S.club.book !== b.id) S.club = { book: b.id, i: Math.max(0, qs.findIndex((q) => !q.mine)), shown: {} };
+    const C = S.club;
+    if (C.i < 0) C.i = 0;
+    if (C.i >= qs.length) {
+      const answered = qs.filter((q) => q.mine);
+      main.append(rogerSays("Book Club", answered.length ? `That's every question so far. You answered ${answered.length} of ${qs.length}. Good talk.` : "That's every question so far."));
+      for (const q of answered) main.append(h("div", { class: "club-recap" }, h("p", { class: "q", text: q.q }), h("p", { class: "a", text: q.mine.text }), h("small", { text: fmtDay(q.mine.day) })));
+      main.append(h("div", { class: "co-acts club-acts" }, h("button", { class: "textlink", type: "button", text: "Start over", onclick: () => { C.i = 0; C.shown = {}; render(); } }),
+        talk(answered.length ? "Here is what I said in Libri so far:\n" + answered.map((q) => `Q: ${q.q}\nMe: ${q.mine.text}`).join("\n\n") + "\n\nPick up from there and ask me something new." : "")));
+      if (locked) main.append(h("p", { class: "empty", text: `${locked} more question${locked === 1 ? "" : "s"} open as you read on.` }));
+      return;
+    }
+    const q = qs[C.i];
+    const shown = !!C.shown[C.i];
+    main.append(h("div", { class: "dots club-dots" }, qs.map((x, k) => h("i", { class: k === C.i ? "c" : x.mine ? "r" : "" }))),
+      h("p", { class: "club-meta" }, h("span", { text: Number(q.ch) ? "Chapter " + q.ch : "The book so far" }), h("span", { text: `${C.i + 1} of ${qs.length}` })),
+      q.recap ? h("p", { class: "club-where", text: q.recap }) : null,
+      rogerSays("Roger asks", q.q));
+    const ta = h("textarea", { class: "co-field", placeholder: "What do you think?" });
+    if (q.mine) ta.value = q.mine.text;
+    const next = () => { C.i++; window.scrollTo({ top: 0, behavior: "smooth" }); render(); };
+    if (!shown) {
+      main.append(h("div", { class: "club-you" }, ta, h("div", { class: "co-acts" },
+        h("button", { class: "textlink", type: "button", text: "Just show me Roger's take", onclick: () => { C.shown[C.i] = true; render(); } }),
+        h("button", { class: "btn", type: "button", text: q.mine ? "Update my answer" : "Share", onclick: async (ev) => {
+          const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+          ev.target.disabled = true;
+          try { q.mine = await api("POST", `/api/libri/${b.id}/club/answer`, { q: q.q, text, d: today() }); C.shown[C.i] = true; render(); }
+          catch { ev.target.disabled = false; toast("Couldn't save to Notion."); }
+        } }))));
+      return;
+    }
+    if (q.mine) main.append(h("div", { class: "club-mine" }, h("small", { text: "You said" + (q.mine.day ? " · " + fmtDay(q.mine.day) : "") }), h("p", { text: q.mine.text }),
+      h("button", { class: "textlink", type: "button", text: "Edit", onclick: () => { C.shown[C.i] = false; render(); } })));
+    if (q.take) main.append(rogerSays("Roger's take", q.take));
+    if (q.other) main.append(h("div", { class: "club-other" }, h("small", { text: "Another reader might say" }), h("p", { text: q.other })));
+    main.append(h("div", { class: "co-acts club-acts" },
+      C.i ? h("button", { class: "textlink", type: "button", text: "← Back", onclick: () => { C.i--; render(); } }) : h("span"),
+      talk(`We were on this question: ${q.q}` + (q.mine ? `\nI said: ${q.mine.text}` : "") + "\nPush back on my answer, then keep going."),
+      h("button", { class: "btn", type: "button", text: C.i + 1 < qs.length ? "Next question" : "Finish", onclick: next })));
   }
 
   // ---------------- quiz ----------------

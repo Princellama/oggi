@@ -773,6 +773,12 @@ app.post("/api/libri/:id/quiz", requireAuth, wrap(async (req, res) => {
   if (!Number.isFinite(pct) || pct < 0 || pct > 100) throw bad("pct");
   res.json(await libri.saveQuiz(req.params.id, localDate(req), pct));
 }));
+app.post("/api/libri/:id/club", requireAuth, wrap(async (req, res) => res.json(await libri.requestClub(req.params.id))));
+app.post("/api/libri/:id/club/answer", requireAuth, wrap(async (req, res) => {
+  const q = String(req.body.q || "").trim(), text = String(req.body.text || "").trim();
+  if (!q || !text) throw bad("answer");
+  res.json(await libri.clubAnswer(req.params.id, localDate(req), q.slice(0, 600), text.slice(0, 1500)));
+}));
 app.get(["/libri", "/libri/", "/libri/:id"], (req, res) => {
   res.set("Cache-Control", "no-cache");
   res.sendFile(path.join(__dirname, "public", "libri.html"));

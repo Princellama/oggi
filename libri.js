@@ -40,6 +40,24 @@ function parseGuide(s) {
   } catch {}
   return g;
 }
+// Book Club: Claude's discussion questions, each tagged with a chapter, with its own take and another view.
+// [{"ch":"3","q":"…","recap":"…","take":"…","other":"…"}]; ch "0" = about the book as a whole so far.
+function parseClub(s) {
+  if (!s) return [];
+  try {
+    const j = JSON.parse(s);
+    const list = Array.isArray(j) ? j : Array.isArray(j && j.questions) ? j.questions : [];
+    return list.filter((x) => x && x.q).map((x) => ({ ch: String(x.ch || "0"), q: String(x.q), recap: String(x.recap || ""), take: String(x.take || ""), other: String(x.other || "") }));
+  } catch { return []; }
+}
+// Eric's answers, one line each: "2026-12-14 · <question text, first 60 chars> · his answer"
+function parseClubLog(s) {
+  return String(s || "").split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^(\d{4}-\d{2}-\d{2}) · (.{1,60}?) · ([\s\S]*)$/);
+    return m ? { day: m[1], key: m[2], text: m[3] } : null;
+  }).filter(Boolean);
+}
+const clubKey = (q) => String(q).replace(/\s+/g, " ").replace(/·/g, "-").trim().slice(0, 60);
 function toBook(pg) {
   const p = pg.properties;
   const b = {
@@ -52,6 +70,9 @@ function toBook(pg) {
   b.chapterNo = chapterNo(b.chapter);
   b.quiz = parseQuiz(read(p["Quiz"])).concat(parseQuiz(read(p["Quiz extra"])));
   b.guide = parseGuide(read(p["Guide"]));
+  b.club = parseClub(read(p["Club"]));
+  b.clubLog = parseClubLog(read(p["Club log"]));
+  b.clubStatus = read(p["Club status"]) || (b.club.length ? "Ready" : "");
   return b;
 }
 function toQuote(pg) {
@@ -74,8 +95,8 @@ async function list() {
   const qs = quotes.map(toQuote);
   const out = books.map(toBook).map((b) => {
     const mine = qs.filter((q) => q.book.some((id) => dash(id) === dash(b.id)));
-    const { quiz, guide, ...rest } = b;
-    return { ...rest, quizCount: quiz.filter((q) => chapterNo(q.ch) < (b.status === "Finished" ? 1e9 : b.chapterNo)).length,
+    const { quiz, guide, club, clubLog, ...rest } = b;
+    return { ...rest, clubCount: club.filter((q) => chapterNo(q.ch) < (b.status === "Finished" ? 1e9 : b.chapterNo)).length, quizCount: quiz.filter((q) => chapterNo(q.ch) < (b.status === "Finished" ? 1e9 : b.chapterNo)).length,
       takeaways: mine.filter((q) => q.kind === "Takeaway").length, captured: mine.filter((q) => q.kind !== "Takeaway").length,
       applied: mine.reduce((n, q) => n + q.applied.length, 0) };
   });
@@ -106,7 +127,11 @@ async function get(id) {
   // Quiz only on chapters Eric has finished (all of them once the book is done).
   const upTo = b.status === "Finished" ? 1e9 : b.chapterNo;
   const quiz = b.quiz.filter((q) => chapterNo(q.ch) < upTo);
-  return { book: { ...b, quiz: undefined, guide: undefined }, quotes: qs.map(({ book, ...q }) => q), log, quiz, quizLocked: b.quiz.length - quiz.length, guide: revealed(b.guide, upTo) };
+  // Book Club, like the quiz, only on chapters already read; Eric's answers matched back to their question.
+  const answers = new Map(b.clubLog.map((a) => [a.key, a]));
+  const club = b.club.filter((q) => chapterNo(q.ch) < upTo).map((q) => ({ ...q, mine: answers.get(clubKey(q.q)) || null }));
+  return { book: { ...b, quiz: undefined, guide: undefined, club: undefined, clubLog: undefined }, quotes: qs.map(({ book, ...q }) => q), log, quiz, quizLocked: b.quiz.length - quiz.length, guide: revealed(b.guide, upTo),
+    club, clubLocked: b.club.length - club.length };
 }
 
 // Eric adds a line he wants to keep.
@@ -146,4 +171,18 @@ async function saveQuiz(bookId, day, pct) {
   await call("PATCH", `/pages/${bookId}`, { properties: props });
   return { best: best == null ? pct : Math.max(best, pct) };
 }
-module.exports = { list, get, addQuote, updateQuote, applyTo, saveQuiz };
+// Start a Book Club on a book: Claude's libri skill writes the questions on its next run.
+async function requestClub(bookId) {
+  await call("PATCH", `/pages/${bookId}`, { properties: { "Club status": { select: { name: "Requested" } } } });
+  return { status: "Requested" };
+}
+// Eric's answer to one question, kept on the book (one line per question, the latest wins).
+async function clubAnswer(bookId, day, q, text) {
+  const pg = await call("GET", `/pages/${bookId}`);
+  const key = clubKey(q);
+  const lines = String(read(pg.properties["Club log"]) || "").split("\n").filter((l) => l.trim() && parseClubLog(l)[0]?.key !== key);
+  lines.push(`${day} · ${key} · ${String(text).replace(/\s+/g, " ").trim()}`);
+  await call("PATCH", `/pages/${bookId}`, { properties: { "Club log": { rich_text: rich(lines.join("\n").slice(-18000)) } } });
+  return { day, key, text };
+}
+module.exports = { requestClub, clubAnswer, list, get, addQuote, updateQuote, applyTo, saveQuiz };

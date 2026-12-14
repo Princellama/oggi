@@ -1136,6 +1136,108 @@
     body.replaceChildren(...kids);
   }
 
+  // ---------------- Loris: a friendly voice on the Oggi tab ----------------
+  // He greets, encourages, recommends one thing to do next and quizzes the phrases Eric is learning,
+  // in Italian (tap Traduci for the English). The speaker button reads it aloud with the browser's Italian voice.
+  let L0 = null;   // what Loris is saying now: { it, en, quiz?, link? }
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  const plural = (n, one, many) => (n === 1 ? one : many);
+  function lorisHello() {
+    const hr = new Date().getHours();
+    const hi = hr < 12 ? ["Buongiorno, Eric!", "Good morning, Eric!"] : hr < 18 ? ["Buon pomeriggio, Eric!", "Good afternoon, Eric!"] : ["Buonasera, Eric!", "Good evening, Eric!"];
+    const st = streak(), weekAgo = addDays(today(), -6);
+    const week = D.words.filter((w) => (w.first || "") >= weekAgo).length, known = D.words.filter((w) => w.status === "Known").length;
+    const cheers = [];
+    if (st >= 2) cheers.push([`Sono ${st} giorni di fila. Bravo, continua così!`, `That's ${st} days in a row. Well done, keep it up!`]);
+    if (week) cheers.push([`Questa settimana hai imparato ${week} ${plural(week, "parola nuova", "parole nuove")}. Che bello!`, `This week you learned ${week} new ${plural(week, "word", "words")}. How nice!`]);
+    if (known >= 5) cheers.push([`Conosci già ${known} parole del tuo indice. Non è poco!`, `You already know ${known} words in your index. That's not nothing!`]);
+    cheers.push(["Un po' ogni giorno: piano piano si va lontano.", "A little every day: slowly, slowly you go far."]);
+    const c = pick(cheers);
+    return { it: hi[0] + " " + c[0], en: hi[1] + " " + c[1] };
+  }
+  function lorisTips() {
+    const tips = [], T = teacherName(), nl = nextLesson();
+    if (nl && nl.isToday) tips.push({ it: `Oggi c'è lezione con ${T}${nl.time ? " alle " + nl.time.replace(" PM", "").replace(" AM", "") : ""}. Ripassa le parole nuove prima di cominciare.`, en: `You have a lesson with ${T} today${nl.time ? " at " + nl.time : ""}. Review the new words before you start.`, link: ["#parole", "Le parole"] });
+    const due = D.assignments.filter((a) => a.status === "Assigned" && a.kind !== "Request").length;
+    if (due) tips.push({ it: `Hai ${due} ${plural(due, "compito", "compiti")} da fare. Ne facciamo uno adesso?`, en: `You have ${due} ${plural(due, "assignment", "assignments")} to do. Shall we do one now?`, link: ["#compiti", "Compiti"] });
+    const need = D.words.filter((w) => w.needsClaude).length;
+    if (need) tips.push({ it: `${need} ${plural(need, "parola aspetta", "parole aspettano")} il significato. Lancia il brief italiano e Claude ci pensa lui.`, en: `${need} ${plural(need, "word is", "words are")} waiting for a meaning. Run the Italian brief and Claude takes care of it.` });
+    if (FREQ && (D.sources || []).length) {
+      const best = D.sources.map((s) => [s, (s._cov || (s._cov = coverage(s.text))).unknown]).sort((a, b) => b[1] - a[1])[0];
+      if (best && best[1]) tips.push({ it: `In «${best[0].title}» ci sono ${best[1]} ${plural(best[1], "parola utile", "parole utili")} che non conosci ancora. Diamo un'occhiata?`, en: `In “${best[0].title}” there ${plural(best[1], "is", "are")} ${best[1]} useful ${plural(best[1], "word", "words")} you don't know yet. Shall we take a look?`, src: best[0] });
+    }
+    const learning = D.words.filter((w) => w.status !== "Known" && w.english).sort((a, b) => (a.times || 0) - (b.times || 0))[0];
+    if (learning) tips.push({ it: `Ripassiamo «${learning.italian}»: l'hai vista solo ${learning.times || 1} ${plural(learning.times || 1, "volta", "volte")}.`, en: `Let's review “${learning.italian}” (${learning.english}): you've only seen it ${learning.times || 1} ${plural(learning.times || 1, "time", "times")}.` });
+    const self = D.lessons.some((l) => (l.date || "").slice(0, 10) === today() && l.session === "Self-study");
+    if (!self && !(nl && nl.isToday)) tips.push({ it: "Oggi niente lezione: bastano dieci minuti con le tue fonti o con un video.", en: "No lesson today: ten minutes with your sources or a video is enough.", link: ["#fonti", "Fonti"] });
+    if (!tips.length) tips.push({ it: "Leggi qualcosa in italiano oggi, anche solo una pagina.", en: "Read something in Italian today, even just one page.", link: ["#leggi", "Leggi"] });
+    return tips;
+  }
+  function lorisQuiz() {
+    const pool = D.words.filter((w) => w.english && w.status !== "Known");
+    const list = pool.length ? pool : D.words.filter((w) => w.english);
+    if (!list.length) return { it: "Aggiungi qualche parola e poi ti faccio una domanda!", en: "Add a few words and then I'll ask you a question!" };
+    // favour phrases and words seen least
+    const w = list.slice().sort((a, b) => ((b.type === "Phrase" || b.type === "Expression") - (a.type === "Phrase" || a.type === "Expression")) || (a.times || 0) - (b.times || 0))[Math.floor(Math.random() * Math.min(5, list.length))];
+    const en = w.english.replace(/\s*\([^)]*\)/g, "").trim() || w.english;
+    return { it: `Come si dice «${en}» in italiano?`, en: `How do you say “${en}” in Italian?`, quiz: w };
+  }
+  let lorisEl = null, tipIdx = 0, loEn = false;
+  function speak(text) {
+    try {
+      const ss = window.speechSynthesis; if (!ss) { toast("This browser can't read aloud."); return; }
+      ss.cancel();
+      const u = new SpeechSynthesisUtterance(text.replace(/[«»“”]/g, ""));
+      u.lang = "it-IT"; u.rate = 0.92;
+      const v = ss.getVoices().filter((x) => /^it/i.test(x.lang));
+      if (v.length) u.voice = v.find((x) => /luca|alice|federica|paola|google/i.test(x.name)) || v[0];
+      ss.speak(u);
+    } catch { toast("Couldn't read it aloud."); }
+  }
+  function loris() {
+    if (TEACHER) return null;
+    if (!L0) { const t = lorisTips()[0]; const g = lorisHello(); L0 = { it: g.it + " " + t.it, en: g.en + " " + t.en, link: t.link, src: t.src }; }
+    lorisEl = h("section", { class: "it-loris" });
+    paintLoris();
+    return lorisEl;
+  }
+  function paintLoris(again) {
+    if (!lorisEl) return;
+    if (again && window.OggiSay) window.OggiSay.again();
+    const say = window.OggiSay ? window.OggiSay(L0.it) : document.createTextNode(L0.it);
+    const en = h("p", { class: "lo-en", lang: "en", text: L0.en, hidden: !loEn || null });
+    const bubble = h("div", { class: "lo-say say", lang: "it" }, h("small", { text: "Loris" }), say, en);
+    const acts = h("div", { class: "lo-acts" },
+      h("button", { class: "lo-mini", type: "button", title: "Ascolta", "aria-label": "Read aloud", text: "🔊", onclick: () => speak(L0.it) }),
+      h("button", { class: "lo-mini", type: "button", text: loEn ? "Nascondi" : "Traduci", onclick: () => { loEn = !loEn; paintLoris(); } }));
+    if (L0.link) acts.append(h("a", { class: "lo-mini", href: L0.link[0], text: L0.link[1] + " →" }));
+    if (L0.src) acts.append(h("button", { class: "lo-mini", type: "button", text: "Apri →", onclick: () => goSource(L0.src) }));
+    const kids = [h("img", { class: "lo-face", src: "/icons/loris.svg", alt: "Loris" }), h("div", { class: "lo-body" }, bubble, acts)];
+    if (L0.quiz) {
+      const w = L0.quiz;
+      const inp = h("input", { class: "it-in", type: "text", lang: "it", autocomplete: "off", autocapitalize: "none", spellcheck: "false", placeholder: "Scrivi in italiano…", "aria-label": "Your answer" });
+      const check = (give) => {
+        const clean = (s) => bare(String(s)).replace(/[^\p{L}\s']/gu, "").replace(/\s+/g, " ").trim();
+        const ok = !give && [w.italian, ...String(w.forms || "").split(/[,;]/)].map(clean).filter(Boolean).includes(clean(inp.value));
+        if (ok) {
+          L0 = { it: pick([`Esatto! «${w.italian}». Bravissimo!`, `Perfetto! Proprio «${w.italian}».`, `Sì! «${w.italian}». Vedi che lo sai?`]), en: `Exactly! “${w.italian}”. Very good!` };
+          api("POST", "/api/italian/seen", { ids: [w.id] }).then((rows) => { for (const r of rows) { const x = byId.get(r.id); if (x) Object.assign(x, r); } }).catch(() => {});
+        } else if (give) L0 = { it: `Nessun problema: si dice «${w.italian}». La prossima volta!`, en: `No problem: it's “${w.italian}”. Next time!` };
+        else L0 = { it: `Quasi! Si dice «${w.italian}». Riprova la prossima volta.`, en: `Almost! It's “${w.italian}”. Try again next time.` };
+        paintLoris(true); speak(L0.it.split("!")[0] + "!");
+      };
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); if (inp.value.trim()) check(false); } });
+      kids[1].append(h("div", { class: "lo-quiz" }, inp, h("button", { class: "btn", type: "button", text: "Vai", onclick: () => inp.value.trim() ? check(false) : inp.focus() }),
+        h("button", { class: "textlink it-linkbtn", type: "button", text: "Non lo so", onclick: () => check(true) })));
+    }
+    kids[1].append(h("div", { class: "lo-next" },
+      h("button", { class: "btn ghost", type: "button", text: "Fammi una domanda", onclick: () => { L0 = lorisQuiz(); paintLoris(true); } }),
+      h("button", { class: "btn ghost", type: "button", text: "Un consiglio", onclick: () => { const t = lorisTips(); tipIdx = (tipIdx + 1) % t.length; L0 = t[tipIdx]; paintLoris(true); } }),
+      h("button", { class: "btn ghost", type: "button", text: "Incoraggiami", onclick: () => { L0 = lorisHello(); paintLoris(true); } })));
+    lorisEl.replaceChildren(...kids);
+    if (L0.quiz) setTimeout(() => { const i = lorisEl.querySelector(".lo-quiz input"); if (i && document.activeElement === document.body) i.focus({ preventScroll: true }); }, 50);
+  }
+
   // ---------------- render ----------------
   function lessonsList() {
     const ls = D.lessons.filter((l) => l.session !== "Self-study").slice(0, 12);
@@ -1153,9 +1255,9 @@
     hideTip(); closeAddPop();
     const main = $("#main");
     if (loadErr) { main.replaceChildren(h("p", { class: "it-err", text: loadErr })); return; }
-    readerOut = null; cloudEl = null; listEl = null; claudeEl = null; srcBox = null;
+    readerOut = null; cloudEl = null; listEl = null; claudeEl = null; srcBox = null; lorisEl = null;
     const parts = [header(), topNav()];
-    if (tab === "oggi") parts.push(claudeBar(), quickAdd(), dueNow(), selfStudy(), lessonsList());
+    if (tab === "oggi") parts.push(loris(), claudeBar(), quickAdd(), dueNow(), selfStudy(), lessonsList());
     else if (tab === "parole") parts.push(TEACHER ? quickAdd() : null, cloud(), wordList());
     else if (tab === "leggi") parts.push(reader());
     else if (tab === "fonti") parts.push(fonti());
