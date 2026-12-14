@@ -1183,16 +1183,47 @@
     return { it: `Come si dice «${en}» in italiano?`, en: `How do you say “${en}” in Italian?`, quiz: w };
   }
   let lorisEl = null, tipIdx = 0, loEn = false;
+  // Loris's voice: the best Italian voice this device has. Apple's "Luca" (a man's voice, and its Enhanced /
+  // Premium versions) first, then other Italian male voices, then any Italian voice pitched a little lower.
+  // Eric can pick another one; the choice is kept on this device.
+  const MALE = /luca|cosimo|diego|giorgio|marco|roberto|paolo|riccardo|male|uomo/i, FEMALE = /alice|federica|paola|elsa|isabella|female|donna|google italiano/i;
+  function itVoices() { try { return (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter((v) => /^it([-_]|$)/i.test(v.lang)); } catch { return []; } }
+  function voiceScore(v) {
+    let n = 0;
+    if (/luca/i.test(v.name)) n += 50; else if (MALE.test(v.name)) n += 40; else if (!FEMALE.test(v.name)) n += 10;
+    if (/premium/i.test(v.name)) n += 30; else if (/enhanced|neural|natural/i.test(v.name)) n += 20;
+    if (/it[-_]IT/i.test(v.lang)) n += 5;
+    if (v.localService) n += 2;
+    return n;
+  }
+  function lorisVoice() {
+    const vs = itVoices(), want = store.get("lorisVoice");
+    return vs.find((v) => v.name === want) || vs.slice().sort((a, b) => voiceScore(b) - voiceScore(a))[0] || null;
+  }
+  try { if (window.speechSynthesis) speechSynthesis.addEventListener("voiceschanged", () => { if (lorisEl) paintLoris(); }); } catch {}
   function speak(text) {
     try {
       const ss = window.speechSynthesis; if (!ss) { toast("This browser can't read aloud."); return; }
       ss.cancel();
-      const u = new SpeechSynthesisUtterance(text.replace(/[«»“”]/g, ""));
-      u.lang = "it-IT"; u.rate = 0.92;
-      const v = ss.getVoices().filter((x) => /^it/i.test(x.lang));
-      if (v.length) u.voice = v.find((x) => /luca|alice|federica|paola|google/i.test(x.name)) || v[0];
+      // a pause where the guillemets are, so «in bocca al lupo» is said as its own phrase
+      const u = new SpeechSynthesisUtterance(text.replace(/[«»“”]/g, ", ").replace(/,\s*,/g, ",").replace(/^,\s*/, ""));
+      const v = lorisVoice();
+      u.lang = v ? v.lang : "it-IT";
+      if (v) u.voice = v;
+      const male = v && MALE.test(v.name);
+      u.rate = 0.95;               // natural Italian pace, a touch slower for learning
+      u.pitch = male ? 0.95 : 0.8;  // a lower pitch when only a woman's voice is available
       ss.speak(u);
     } catch { toast("Couldn't read it aloud."); }
+  }
+  function voicePicker() {
+    const vs = itVoices();
+    if (vs.length < 2) return null;
+    const cur = lorisVoice();
+    const sel = h("select", { class: "lo-voice", "aria-label": "Loris's voice" }, ...vs.sort((a, b) => voiceScore(b) - voiceScore(a)).map((v) => h("option", { value: v.name, text: "Voce: " + v.name.replace(/\s*\(.*?Italian.*?\)/i, "") })));
+    if (cur) sel.value = cur.name;
+    sel.addEventListener("change", () => { store.set("lorisVoice", sel.value); speak("Ciao Eric! Sono Loris. Come stai oggi?"); });
+    return sel;
   }
   function loris() {
     if (TEACHER) return null;
@@ -1209,7 +1240,8 @@
     const bubble = h("div", { class: "lo-say say", lang: "it" }, h("small", { text: "Loris" }), say, en);
     const acts = h("div", { class: "lo-acts" },
       h("button", { class: "lo-mini", type: "button", title: "Ascolta", "aria-label": "Read aloud", text: "🔊", onclick: () => speak(L0.it) }),
-      h("button", { class: "lo-mini", type: "button", text: loEn ? "Nascondi" : "Traduci", onclick: () => { loEn = !loEn; paintLoris(); } }));
+      h("button", { class: "lo-mini", type: "button", text: loEn ? "Nascondi" : "Traduci", onclick: () => { loEn = !loEn; paintLoris(); } }),
+      voicePicker());
     if (L0.link) acts.append(h("a", { class: "lo-mini", href: L0.link[0], text: L0.link[1] + " →" }));
     if (L0.src) acts.append(h("button", { class: "lo-mini", type: "button", text: "Apri →", onclick: () => goSource(L0.src) }));
     const kids = [h("img", { class: "lo-face", src: "/icons/loris.svg", alt: "Loris" }), h("div", { class: "lo-body" }, bubble, acts)];
