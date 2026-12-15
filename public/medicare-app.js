@@ -1579,8 +1579,8 @@
     main.append(h("div", { class: "mc-head" }, h("h2", { class: "sec", text: "Campaign Playbook" })));
     main.append(h("p", { class: "mc-lede", text: "Everything you reuse from one campaign to the next: places to hold events, the rules for each kind of campaign, and the carriers' slide decks." }));
     const seg = h("div", { class: "pb-seg" });
-    const counts = { venues: all.filter((r) => r.kind === "Venue").length, rules: all.filter((r) => r.kind === "Rule").length, decks: all.filter((r) => r.kind === "Deck").length };
-    for (const [k, label] of [["venues", "Venues"], ["rules", "Rules & best practices"], ["decks", "Slide decks"]]) {
+    const counts = { venues: all.filter((r) => r.kind === "Venue").length, rules: all.filter((r) => r.kind === "Rule").length, decks: all.filter((r) => r.kind === "Deck").length, guides: all.filter((r) => r.kind === "Guide").length };
+    for (const [k, label] of [["venues", "Venues"], ["rules", "Rules & best practices"], ["decks", "Slide decks"], ["guides", "Reference guides"]]) {
       const b = h("button", { type: "button", class: S.pbView === k ? "on" : "" }, label, h("span", { class: "n", text: String(counts[k]) }));
       b.addEventListener("click", () => { S.pbView = k; render(); });
       seg.append(b);
@@ -1596,7 +1596,8 @@
     const byCh = (r) => S.pbCh === "All" || r.channel === S.pbCh || r.channel === "All";
     if (S.pbView === "venues") pbVenues(main, all.filter((r) => r.kind === "Venue" && byCh(r)));
     else if (S.pbView === "rules") pbRules(main, all.filter((r) => r.kind === "Rule" && byCh(r)));
-    else pbDecks(main, all.filter((r) => r.kind === "Deck" && byCh(r)));
+    else if (S.pbView === "guides") pbDecks(main, all.filter((r) => r.kind === "Guide" && byCh(r)), "Guide");
+    else pbDecks(main, all.filter((r) => r.kind === "Deck" && byCh(r)), "Deck");
   }
 
   function venueForm(r) {
@@ -1740,27 +1741,29 @@
     });
     return [b, inp];
   }
-  function deckForm(r) {
-    const v = r || { channel: S.pbCh !== "All" ? S.pbCh : "Seminar" };
-    const [lN, name] = pbInput("Deck title", v.name, { ph: "e.g. Devoted – Medicare 101 (2027)" });
+  function deckForm(r, kind = "Deck") {
+    const G = kind === "Guide";
+    const v = r || { channel: S.pbCh !== "All" ? S.pbCh : G ? "All" : "Seminar" };
+    const [lN, name] = pbInput(G ? "Guide title" : "Deck title", v.name, { ph: G ? "e.g. T65 Marketing Strategy Guide" : "e.g. Devoted – Medicare 101 (2027)" });
     const [lCa, car] = pbSelect("Carrier", PB_CAR, v.carrier, "—");
     const [lCh, ch] = pbSelect("Use for", PB_CH, v.channel);
     const [lL, link] = pbInput("Link (Drive, OneDrive, carrier portal)", v.link, { type: "url" });
-    const [lB, body] = pbInput("Notes (approved material ID, version, when to use)", v.body, { textarea: true });
-    const btn = h("button", { class: "btn", type: "submit", text: r ? "Save" : "Add deck" });
+    const [lB, body] = pbInput(G ? "What's in it / key takeaways" : "Notes (approved material ID, version, when to use)", v.body, { textarea: true, rows: G ? 5 : 3 });
+    const btn = h("button", { class: "btn", type: "submit", text: r ? "Save" : G ? "Add guide" : "Add deck" });
     const form = h("form", { class: "pb-form" }, lN, name, h("div", { class: "row2" }, h("div", {}, lCa, car), h("div", {}, lCh, ch)), lL, link, lB, body,
       h("div", { class: "go" }, btn, r ? (() => { const x = h("button", { type: "button", class: "btn ghost small", text: "Remove" }); x.addEventListener("click", () => removePlay(r)); return x; })() : null));
     form.addEventListener("submit", async (e) => {
       e.preventDefault(); btn.disabled = true;
-      const f = { kind: "Deck", name: name.value, carrier: car.value, channel: ch.value, link: link.value, body: body.value };
+      const f = { kind, name: name.value, carrier: car.value, channel: ch.value, link: link.value, body: body.value };
       if (r) { if (await savePlay(r, f)) { S.pbOpen = null; render(); } else btn.disabled = false; return; }
       try { const n = await api("POST", "/api/medicare/playbook", f); S.data.playbook.rows.push(n); S.pbOpen = n.id; S.msg = `Added “${n.name}”. Upload the file or keep the link.`; }
-      catch { S.msg = "Couldn't add that deck."; }
+      catch { S.msg = "Couldn't add that."; }
       render();
     });
     return form;
   }
-  function pbDecks(main, list) {
+  function pbDecks(main, list, kind = "Deck") {
+    const G = kind === "Guide";
     const ul = h("div", { class: "pb-decks" });
     for (const r of list) {
       const open = S.pbOpen === r.id;
@@ -1776,13 +1779,15 @@
             r.link ? ext(h("a", { class: "btn ghost small", href: r.link, text: "Open link ↗" })) : null,
             ...deckUpload(r, has ? "Replace file" : "Upload file"),
             (() => { const b = h("button", { type: "button", class: "btn ghost small", text: open ? "Close" : "Edit" }); b.addEventListener("click", () => { S.pbOpen = open ? null : r.id; render(); }); return b; })()),
-          open ? deckForm(r) : null));
+          open ? deckForm(r, kind) : null));
       ul.append(card);
     }
-    if (!list.length) ul.append(h("p", { class: "quiet", text: "No decks yet. Add the carriers' seminar decks here: upload the PDF or PowerPoint (up to 20 MB) or paste a Drive/OneDrive link." }));
+    if (!list.length) ul.append(h("p", { class: "quiet", text: G ? "No guides yet. Add training guides, cheat sheets and strategy PDFs here: upload the file (up to 20 MB) or paste a link."
+      : "No decks yet. Add the carriers' seminar decks here: upload the PDF or PowerPoint (up to 20 MB) or paste a Drive/OneDrive link." }));
     main.append(ul);
-    main.append(h("p", { class: "meta", text: "Use only carrier-approved decks for anything plan-specific, and keep the material ID in the notes." }));
-    main.append(h("details", { class: "form" }, h("summary", { text: "＋ Add a slide deck" }), deckForm(null)));
+    main.append(h("p", { class: "meta", text: G ? "Guides are for you and your team, not for handing to clients unless the carrier says so."
+      : "Use only carrier-approved decks for anything plan-specific, and keep the material ID in the notes." }));
+    main.append(h("details", { class: "form" }, h("summary", { text: G ? "＋ Add a reference guide" : "＋ Add a slide deck" }), deckForm(null, kind)));
   }
 
   function newCampaignForm() {

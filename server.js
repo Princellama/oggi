@@ -395,7 +395,7 @@ app.post("/api/medicare/campaign", requireAuth, wrap(async (req, res) => {
 }));
 
 // ---- Campaign Playbook: venues, rules, decks ----
-const PLAY_KIND = ["Venue", "Rule", "Deck"], PLAY_CH = ["Seminar", "Kiosk", "Event", "Mailer", "Social", "Referral", "All"];
+const PLAY_KIND = ["Venue", "Rule", "Deck", "Guide"], PLAY_CH = ["Seminar", "Kiosk", "Event", "Mailer", "Social", "Referral", "All"];
 const PLAY_ST = ["", "Idea", "Called", "Quoted", "Held", "Booked", "Pass"], PLAY_CAR = ["", "Devoted", "UHC", "Humana", "HMSA", "AlohaCare", "Multi", "Other"];
 function playFields(b) {
   const f = {}, bad = (k) => { throw Object.assign(new Error(k), { status: 400 }); };
