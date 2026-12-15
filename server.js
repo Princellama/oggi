@@ -394,6 +394,50 @@ app.post("/api/medicare/campaign", requireAuth, wrap(async (req, res) => {
   res.json(await mstore.createCampaign({ status: "Running", ...f }));
 }));
 
+// ---- Campaign Playbook: venues, rules, decks ----
+const PLAY_KIND = ["Venue", "Rule", "Deck"], PLAY_CH = ["Seminar", "Kiosk", "Event", "Mailer", "Social", "Referral", "All"];
+const PLAY_ST = ["", "Idea", "Called", "Quoted", "Held", "Booked", "Pass"], PLAY_CAR = ["", "Devoted", "UHC", "Humana", "HMSA", "AlohaCare", "Multi", "Other"];
+function playFields(b) {
+  const f = {}, bad = (k) => { throw Object.assign(new Error(k), { status: 400 }); };
+  if ("name" in b) { f.name = String(b.name || "").trim().slice(0, 160); if (!f.name) bad("name"); }
+  if ("kind" in b) { if (!PLAY_KIND.includes(b.kind)) bad("kind"); f.kind = b.kind; }
+  if ("channel" in b) { if (!PLAY_CH.includes(b.channel)) bad("channel"); f.channel = b.channel; }
+  if ("status" in b) { if (!PLAY_ST.includes(b.status || "")) bad("status"); f.status = b.status || null; }
+  if ("carrier" in b) { if (!PLAY_CAR.includes(b.carrier || "")) bad("carrier"); f.carrier = b.carrier || null; }
+  for (const k of ["area", "room", "cost", "av", "parking"]) if (k in b) f[k] = String(b[k] || "").slice(0, 500);
+  if ("body" in b) f.body = String(b.body || "").slice(0, 2000);
+  for (const k of ["capacity", "order"]) if (k in b) { const v = b[k] === "" || b[k] == null ? null : Number(b[k]); if (v !== null && (!Number.isFinite(v) || v < 0 || v > 1e6)) bad(k); f[k] = v; }
+  if ("phone" in b) f.phone = String(b.phone || "").trim().slice(0, 40);
+  if ("email" in b) { f.email = String(b.email || "").trim().slice(0, 120); if (f.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)) bad("email"); }
+  for (const k of ["website", "link"]) if (k in b) { let u = String(b[k] || "").trim().slice(0, 600); if (u && !/^https?:\/\//i.test(u)) u = "https://" + u; f[k] = u; }
+  if ("checked" in b) { if (!isDay(b.checked || null)) bad("checked"); f.checked = b.checked || null; }
+  if ("campaigns" in b) f.campaigns = (Array.isArray(b.campaigns) ? b.campaigns : []).filter((x) => /^[0-9a-f-]{32,36}$/i.test(String(x))).slice(0, 10);
+  return f;
+}
+app.post("/api/medicare/playbook", requireAuth, wrap(async (req, res) => {
+  const f = playFields(req.body);
+  if (!f.name || !f.kind) return res.status(400).json({ error: "name" });
+  res.json(await mstore.createPlay({ channel: "All", ...f }));
+}));
+app.patch("/api/medicare/playbook/:id", requireAuth, wrap(async (req, res) => res.json(await mstore.updatePlay(req.params.id, playFields(req.body)))));
+app.delete("/api/medicare/playbook/:id", requireAuth, wrap(async (req, res) => res.json(await mstore.archivePlay(req.params.id))));
+const DECK_TYPES = { "application/pdf": "pdf", "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "application/vnd.ms-powerpoint": "ppt", "application/vnd.apple.keynote": "key", "application/octet-stream": null };
+app.post("/api/medicare/playbook/:id/file", requireAuth, express.raw({ type: () => true, limit: "20mb" }), wrap(async (req, res) => {
+  const type = String(req.headers["content-type"] || "").split(";")[0];
+  let name = String(req.headers["x-file-name"] || "deck").replace(/[^\w .()-]+/g, "").slice(0, 120) || "deck";
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  if (!(type in DECK_TYPES) || (DECK_TYPES[type] === null && !["pdf", "pptx", "ppt", "key"].includes(ext))) return res.status(415).json({ error: "PDF or PowerPoint files only." });
+  if (!req.body || !req.body.length) return res.status(400).json({ error: "empty" });
+  const realType = type === "application/octet-stream" ? ({ pdf: "application/pdf", pptx: DECK_TYPES && "application/vnd.openxmlformats-officedocument.presentationml.presentation", ppt: "application/vnd.ms-powerpoint", key: "application/vnd.apple.keynote" })[ext] : type;
+  res.json(await mstore.attachPlayFile(req.params.id, { buf: req.body, type: realType, name }));
+}));
+app.get("/api/medicare/playbook/:id/file", requireAuth, wrap(async (req, res) => {
+  const url = await mstore.fileUrl(req.params.id, "File", 0);
+  if (!url) return res.status(404).json({ error: "No file on that deck yet." });
+  res.redirect(url);
+}));
+
 app.patch("/api/medicare/content/:id", requireAuth, wrap(async (req, res) => {
   const b = req.body, f = {};
   if ("status" in b) { if (!["Requested", "Draft", "Ready", "Posted"].includes(b.status)) return res.status(400).json({ error: "status" }); f.status = b.status; }

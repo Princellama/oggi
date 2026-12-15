@@ -84,6 +84,7 @@
     let [t, sub, c] = location.pathname.replace(/^\/medicare\/?/, "").split("/");
     if (t === "veterans") { t = "specialized"; sub = "veterans"; history.replaceState({}, "", "/medicare/specialized/veterans"); }
     if (t === "specialized") S.spec = SPECS.includes(sub) ? sub : null;
+    if (t === "campaigns") S.campView = sub === "playbook" ? "playbook" : "list";
     S.sub = t === "carriers" && sub === "2027" ? "plans" : null;
     if (S.sub) S.planCarrier = decodeURIComponent(c || "") || S.planCarrier || "Devoted";
     return TABS.includes(t) ? t : "overview";
@@ -92,7 +93,7 @@
   function go(tab, push = true, sub = null) {
     S.tab = tab; S.msg = null; S.sub = sub;
     const path = tab === "overview" ? "/medicare" : "/medicare/" + tab + (sub === "plans" ? "/2027/" + encodeURIComponent(S.planCarrier || "Devoted") : "")
-      + (tab === "specialized" && S.spec ? "/" + S.spec : "");
+      + (tab === "specialized" && S.spec ? "/" + S.spec : "") + (tab === "campaigns" && S.campView === "playbook" ? "/playbook" : "");
     if (push) history.pushState({}, "", path);
     render();
     window.scrollTo(0, 0);
@@ -1498,7 +1499,18 @@
     try { Object.assign(c, await api("PATCH", "/api/medicare/campaign/" + c.id, fields)); if (flag) { flag.textContent = "Saved"; setTimeout(() => (flag.textContent = ""), 1500); } }
     catch { S.msg = "Couldn't save that to Notion."; render(); }
   }
+  function campSwitch() {
+    const sw = h("div", { class: "pb-switch" });
+    for (const [k, label] of [["list", "Campaigns"], ["playbook", "Playbook"]]) {
+      const b = h("button", { type: "button", class: S.campView === k || (!S.campView && k === "list") ? "on" : "", text: label });
+      b.addEventListener("click", () => { S.campView = k; history.replaceState({}, "", "/medicare/campaigns" + (k === "playbook" ? "/playbook" : "")); render(); });
+      sw.append(b);
+    }
+    return sw;
+  }
   function campaigns(main) {
+    main.append(campSwitch());
+    if (S.campView === "playbook") return playbook(main);
     const list = rows("campaigns");
     const live = list.filter((c) => c.status !== "Done");
     const spend = live.reduce((a, c) => a + (c.cost || 0), 0), leads = live.reduce((a, c) => a + (c.leads || 0), 0);
@@ -1537,6 +1549,242 @@
     const field = rows("field");
     if (field.length) main.append(h("section", { class: "mc-sec", style: "margin-top:34px" }, h("div", { class: "mc-head" }, h("h2", { class: "sec", text: "Field days" })), fieldList(field)));
   }
+  // ---------------- campaign playbook ----------------
+  const PB_CH = ["Seminar", "Kiosk", "Event", "Mailer", "Social", "Referral", "All"];
+  const PB_ST = ["Idea", "Called", "Quoted", "Held", "Booked", "Pass"];
+  const PB_CAR = ["Devoted", "UHC", "Humana", "HMSA", "AlohaCare", "Multi", "Other"];
+  async function savePlay(r, fields, flag) {
+    try { Object.assign(r, await api("PATCH", "/api/medicare/playbook/" + r.id, fields)); if (flag) { flag.textContent = "Saved"; setTimeout(() => (flag.textContent = ""), 1500); } return true; }
+    catch { S.msg = "Couldn't save that to Notion."; render(); return false; }
+  }
+  async function removePlay(r) {
+    if (!confirm(`Remove “${r.name}” from the Playbook?`)) return;
+    try { await api("DELETE", "/api/medicare/playbook/" + r.id); S.data.playbook.rows = rows("playbook").filter((x) => x.id !== r.id); S.msg = `Removed “${r.name}”.`; }
+    catch { S.msg = "Couldn't remove that."; }
+    render();
+  }
+  function pbInput(label, val, attrs = {}) {
+    const el = attrs.textarea ? h("textarea", { class: "field", rows: attrs.rows || 3 }) : h("input", { class: "field", type: attrs.type || "text", value: val ?? "", placeholder: attrs.ph || "" });
+    if (attrs.textarea) el.value = val || "";
+    return [h("label", { class: "f", text: label }), el];
+  }
+  function pbSelect(label, opts, val, blank) {
+    const el = h("select", { class: "field" }, ...(blank ? [h("option", { value: "", text: blank })] : []), ...opts.map((o) => h("option", { value: o, selected: o === val, text: o })));
+    return [h("label", { class: "f", text: label }), el];
+  }
+  function playbook(main) {
+    const all = rows("playbook");
+    S.pbView = S.pbView || "venues";
+    S.pbCh = S.pbCh || "All";
+    main.append(h("div", { class: "mc-head" }, h("h2", { class: "sec", text: "Campaign Playbook" })));
+    main.append(h("p", { class: "mc-lede", text: "Everything you reuse from one campaign to the next: places to hold events, the rules for each kind of campaign, and the carriers' slide decks." }));
+    const seg = h("div", { class: "pb-seg" });
+    const counts = { venues: all.filter((r) => r.kind === "Venue").length, rules: all.filter((r) => r.kind === "Rule").length, decks: all.filter((r) => r.kind === "Deck").length };
+    for (const [k, label] of [["venues", "Venues"], ["rules", "Rules & best practices"], ["decks", "Slide decks"]]) {
+      const b = h("button", { type: "button", class: S.pbView === k ? "on" : "" }, label, h("span", { class: "n", text: String(counts[k]) }));
+      b.addEventListener("click", () => { S.pbView = k; render(); });
+      seg.append(b);
+    }
+    main.append(seg);
+    const chs = h("div", { class: "pb-chs" });
+    for (const c of ["All", ...PB_CH.filter((x) => x !== "All")]) {
+      const b = h("button", { type: "button", class: "chip" + (S.pbCh === c ? " on" : ""), text: c === "All" ? "Every channel" : c });
+      b.addEventListener("click", () => { S.pbCh = c; render(); });
+      chs.append(b);
+    }
+    main.append(chs);
+    const byCh = (r) => S.pbCh === "All" || r.channel === S.pbCh || r.channel === "All";
+    if (S.pbView === "venues") pbVenues(main, all.filter((r) => r.kind === "Venue" && byCh(r)));
+    else if (S.pbView === "rules") pbRules(main, all.filter((r) => r.kind === "Rule" && byCh(r)));
+    else pbDecks(main, all.filter((r) => r.kind === "Deck" && byCh(r)));
+  }
+
+  function venueForm(r) {
+    const v = r || { channel: S.pbCh !== "All" ? S.pbCh : "Seminar", status: "Idea" };
+    const [lN, name] = pbInput("Venue", v.name, { ph: "e.g. Big City Diner – Windward Mall" });
+    const [lA, area] = pbInput("Area and address", v.area);
+    const [lR, room] = pbInput("Room / setup", v.room);
+    const [lC, cap] = pbInput("Seats", v.capacity, { type: "number" });
+    const [lP, phone] = pbInput("Phone", v.phone, { type: "tel" });
+    const [lE, email] = pbInput("Email", v.email, { type: "email" });
+    const [lW, web] = pbInput("Website", v.website, { type: "url" });
+    const [lCo, cost] = pbInput("Cost (room fee, minimum or per person)", v.cost);
+    const [lAv, av] = pbInput("Screen / mic", v.av);
+    const [lPk, park] = pbInput("Parking", v.parking);
+    const [lS, st] = pbSelect("Status", PB_ST, v.status);
+    const [lCh, ch] = pbSelect("Channel", PB_CH, v.channel);
+    const camps = rows("campaigns").filter((c) => c.status !== "Done");
+    const [lCa, camp] = pbSelect("For campaign", camps.map((c) => c.name), (camps.find((c) => (v.campaigns || []).includes(c.id)) || {}).name, "None");
+    const [lB, body] = pbInput("Notes (what they said, slow days, no-host meals…)", v.body, { textarea: true });
+    const btn = h("button", { class: "btn", type: "submit", text: r ? "Save venue" : "Add venue" });
+    const flag = h("span", { class: "saved" });
+    const form = h("form", { class: "pb-form" },
+      lN, name,
+      h("div", { class: "row2" }, h("div", {}, lA, area), h("div", {}, lR, room)),
+      h("div", { class: "row3" }, h("div", {}, lC, cap), h("div", {}, lP, phone), h("div", {}, lS, st)),
+      h("div", { class: "row2" }, h("div", {}, lE, email), h("div", {}, lW, web)),
+      lCo, cost,
+      h("div", { class: "row2" }, h("div", {}, lAv, av), h("div", {}, lPk, park)),
+      h("div", { class: "row2" }, h("div", {}, lCh, ch), h("div", {}, lCa, camp)),
+      lB, body,
+      h("div", { class: "go" }, btn, flag, r ? (() => { const x = h("button", { type: "button", class: "btn ghost small", text: "Remove" }); x.addEventListener("click", () => removePlay(r)); return x; })() : null));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); btn.disabled = true;
+      const campId = (camps.find((c) => c.name === camp.value) || {}).id;
+      const f = { kind: "Venue", name: name.value, area: area.value, room: room.value, capacity: cap.value, phone: phone.value, email: email.value,
+        website: web.value, cost: cost.value, av: av.value, parking: park.value, status: st.value, channel: ch.value, body: body.value,
+        campaigns: campId ? [campId] : [], checked: todayISO() };
+      if (r) { if (await savePlay(r, f, flag)) { S.pbOpen = null; render(); } else btn.disabled = false; return; }
+      try { const n = await api("POST", "/api/medicare/playbook", { order: rows("playbook").filter((x) => x.kind === "Venue").length + 1, ...f }); S.data.playbook.rows.push(n); S.msg = `Added “${n.name}”.`; }
+      catch { S.msg = "Couldn't add that venue."; }
+      render();
+    });
+    return form;
+  }
+  function pbVenues(main, list) {
+    const order = (r) => (r.status === "Pass" ? 1 : 0) * 1000 + (r.order ?? 999);
+    list = list.slice().sort((a, b) => order(a) - order(b));
+    const wrap = h("div", { class: "pb-gridwrap" });
+    const t = h("table", { class: "pb-grid" },
+      h("thead", {}, h("tr", {}, ...["Venue", "Room · seats", "Contact", "Cost", "Screen / parking", "Status"].map((x) => h("th", { text: x })))));
+    const tb = h("tbody");
+    for (const r of list) {
+      const st = h("select", { class: "pb-st s-" + (r.status || "none"), "aria-label": "Status" }, h("option", { value: "", text: "—" }), ...PB_ST.map((o) => h("option", { value: o, selected: o === r.status, text: o })));
+      st.addEventListener("click", (e) => e.stopPropagation());
+      st.addEventListener("change", () => savePlay(r, { status: st.value }).then(() => render()));
+      const contact = h("td", { class: "c" },
+        r.phone ? h("a", { href: "tel:" + r.phone.replace(/[^\d+]/g, ""), text: r.phone }) : h("span", { class: "quiet", text: "No phone yet" }),
+        r.email ? h("div", {}, h("a", { href: "mailto:" + r.email, text: r.email })) : null,
+        r.website ? h("div", {}, ext(h("a", { href: r.website, text: "Website ↗" }))) : null);
+      contact.addEventListener("click", (e) => { if (e.target.closest("a")) e.stopPropagation(); });
+      const tr = h("tr", { class: (S.pbOpen === r.id ? "open " : "") + (r.status === "Pass" ? "pass" : "") },
+        h("td", {}, h("b", { text: r.name }), h("div", { class: "sub", text: r.area })),
+        h("td", {}, r.room || "", r.capacity ? h("div", { class: "sub", text: `${r.capacity} seats` }) : null),
+        contact,
+        h("td", { text: r.cost || "—" }),
+        h("td", {}, r.av || "", r.parking ? h("div", { class: "sub", text: "Parking: " + r.parking }) : null),
+        h("td", {}, st));
+      tr.addEventListener("click", () => { S.pbOpen = S.pbOpen === r.id ? null : r.id; render(); });
+      tb.append(tr);
+      if (S.pbOpen === r.id) tb.append(h("tr", { class: "pb-edit" }, h("td", { colspan: "6" },
+        r.body ? h("p", { class: "pb-note", text: r.body }) : null,
+        r.checked ? h("p", { class: "meta", text: "Last checked " + fmtDay(r.checked) }) : null,
+        venueForm(r))));
+    }
+    if (!list.length) tb.append(h("tr", {}, h("td", { colspan: "6", class: "quiet", text: "No venues yet for this channel. Add the first one below." })));
+    t.append(tb); wrap.append(t); main.append(wrap);
+    main.append(h("p", { class: "meta", text: "Tap a row to see notes and edit it. Status: Idea → Called → Quoted → Held → Booked (or Pass)." }));
+    const d = h("details", { class: "form" }, h("summary", { text: "＋ Add a venue" }), venueForm(null));
+    main.append(d);
+  }
+
+  function ruleForm(r) {
+    const v = r || { channel: S.pbCh !== "All" ? S.pbCh : "Seminar" };
+    const [lN, name] = pbInput("Title", v.name, { ph: "e.g. Food at events" });
+    const [lCh, ch] = pbSelect("Applies to", PB_CH, v.channel);
+    const [lB, body] = pbInput("The rule or practice (one point per line)", v.body, { textarea: true, rows: 6 });
+    const [lL, link] = pbInput("Source link (optional)", v.link, { type: "url" });
+    const btn = h("button", { class: "btn", type: "submit", text: r ? "Save" : "Add" });
+    const form = h("form", { class: "pb-form" }, h("div", { class: "row2" }, h("div", {}, lN, name), h("div", {}, lCh, ch)), lB, body, lL, link,
+      h("div", { class: "go" }, btn, r ? (() => { const x = h("button", { type: "button", class: "btn ghost small", text: "Remove" }); x.addEventListener("click", () => removePlay(r)); return x; })() : null));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); btn.disabled = true;
+      const f = { kind: "Rule", name: name.value, channel: ch.value, body: body.value, link: link.value, checked: todayISO() };
+      if (r) { if (await savePlay(r, f)) { S.pbOpen = null; render(); } else btn.disabled = false; return; }
+      try { const n = await api("POST", "/api/medicare/playbook", { order: rows("playbook").filter((x) => x.kind === "Rule" && x.channel === ch.value).length + 1, ...f }); S.data.playbook.rows.push(n); S.msg = `Added “${n.name}”.`; }
+      catch { S.msg = "Couldn't add that."; }
+      render();
+    });
+    return form;
+  }
+  function pbRules(main, list) {
+    const groups = PB_CH.filter((c) => list.some((r) => r.channel === c));
+    for (const c of groups) {
+      const sec = h("section", { class: "pb-rules" }, h("h3", { class: "pb-h", text: c === "All" ? "Every campaign" : c }));
+      for (const r of list.filter((x) => x.channel === c).sort((a, b) => (a.order ?? 99) - (b.order ?? 99))) {
+        const open = S.pbOpen === r.id;
+        const card = h("div", { class: "pb-rule" + (open ? " open" : "") });
+        const edit = h("button", { type: "button", class: "btn ghost small", text: open ? "Close" : "Edit" });
+        edit.addEventListener("click", () => { S.pbOpen = open ? null : r.id; render(); });
+        card.append(h("div", { class: "pb-rule-h" }, h("b", { text: r.name }), edit));
+        if (open) card.append(ruleForm(r));
+        else {
+          const ul = h("ul", {});
+          for (const line of String(r.body || "").split("\n").map((x) => x.trim()).filter(Boolean)) ul.append(h("li", { text: line.replace(/^[-•]\s*/, "") }));
+          card.append(ul);
+          if (r.link) card.append(ext(h("a", { class: "meta", href: r.link, text: "Source ↗" })));
+        }
+        sec.append(card);
+      }
+      main.append(sec);
+    }
+    if (!groups.length) main.append(h("p", { class: "quiet", text: "No rules yet for this channel. Add the first one below." }));
+    main.append(h("details", { class: "form" }, h("summary", { text: "＋ Add a rule or best practice" }), ruleForm(null)));
+  }
+
+  function deckUpload(r, label) {
+    const inp = h("input", { type: "file", accept: ".pdf,.pptx,.ppt,.key,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation", style: "display:none" });
+    const b = h("button", { type: "button", class: "btn ghost small", text: label });
+    b.addEventListener("click", () => inp.click());
+    inp.addEventListener("change", async () => {
+      const f = inp.files[0]; if (!f) return;
+      if (f.size > 20 * 1024 * 1024) { S.msg = "That file is over 20 MB. Put it in Drive or OneDrive and paste the link instead."; render(); return; }
+      b.disabled = true; b.textContent = "Uploading…";
+      try {
+        const res = await fetch("/api/medicare/playbook/" + r.id + "/file", { method: "POST", credentials: "same-origin",
+          headers: { "Content-Type": f.type || "application/octet-stream", "X-File-Name": f.name }, body: f });
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || "upload");
+        Object.assign(r, await res.json()); S.msg = `Uploaded ${f.name}.`;
+      } catch (e) { S.msg = "Couldn't upload that file. " + (e.message && e.message !== "upload" ? e.message : ""); }
+      render();
+    });
+    return [b, inp];
+  }
+  function deckForm(r) {
+    const v = r || { channel: S.pbCh !== "All" ? S.pbCh : "Seminar" };
+    const [lN, name] = pbInput("Deck title", v.name, { ph: "e.g. Devoted – Medicare 101 (2027)" });
+    const [lCa, car] = pbSelect("Carrier", PB_CAR, v.carrier, "—");
+    const [lCh, ch] = pbSelect("Use for", PB_CH, v.channel);
+    const [lL, link] = pbInput("Link (Drive, OneDrive, carrier portal)", v.link, { type: "url" });
+    const [lB, body] = pbInput("Notes (approved material ID, version, when to use)", v.body, { textarea: true });
+    const btn = h("button", { class: "btn", type: "submit", text: r ? "Save" : "Add deck" });
+    const form = h("form", { class: "pb-form" }, lN, name, h("div", { class: "row2" }, h("div", {}, lCa, car), h("div", {}, lCh, ch)), lL, link, lB, body,
+      h("div", { class: "go" }, btn, r ? (() => { const x = h("button", { type: "button", class: "btn ghost small", text: "Remove" }); x.addEventListener("click", () => removePlay(r)); return x; })() : null));
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault(); btn.disabled = true;
+      const f = { kind: "Deck", name: name.value, carrier: car.value, channel: ch.value, link: link.value, body: body.value };
+      if (r) { if (await savePlay(r, f)) { S.pbOpen = null; render(); } else btn.disabled = false; return; }
+      try { const n = await api("POST", "/api/medicare/playbook", f); S.data.playbook.rows.push(n); S.pbOpen = n.id; S.msg = `Added “${n.name}”. Upload the file or keep the link.`; }
+      catch { S.msg = "Couldn't add that deck."; }
+      render();
+    });
+    return form;
+  }
+  function pbDecks(main, list) {
+    const ul = h("div", { class: "pb-decks" });
+    for (const r of list) {
+      const open = S.pbOpen === r.id;
+      const has = (r.files || []).length;
+      const card = h("div", { class: "pb-deck" + (open ? " open" : "") },
+        h("div", { class: "pb-deck-ic", text: has && /\.pdf$/i.test(r.files[0].name) ? "PDF" : has ? "PPT" : "🔗" }),
+        h("div", { class: "pb-deck-b" },
+          h("div", { class: "chips" }, r.carrier ? chip(r.carrier, "c-" + r.carrier) : null, chip(r.channel || "All")),
+          h("b", { text: r.name }),
+          r.body ? h("p", { class: "meta", text: r.body }) : null,
+          h("div", { class: "pb-deck-acts" },
+            has ? ext(h("a", { class: "btn small", href: "/api/medicare/playbook/" + r.id + "/file", text: "Open " + r.files[0].name })) : null,
+            r.link ? ext(h("a", { class: "btn ghost small", href: r.link, text: "Open link ↗" })) : null,
+            ...deckUpload(r, has ? "Replace file" : "Upload file"),
+            (() => { const b = h("button", { type: "button", class: "btn ghost small", text: open ? "Close" : "Edit" }); b.addEventListener("click", () => { S.pbOpen = open ? null : r.id; render(); }); return b; })()),
+          open ? deckForm(r) : null));
+      ul.append(card);
+    }
+    if (!list.length) ul.append(h("p", { class: "quiet", text: "No decks yet. Add the carriers' seminar decks here: upload the PDF or PowerPoint (up to 20 MB) or paste a Drive/OneDrive link." }));
+    main.append(ul);
+    main.append(h("p", { class: "meta", text: "Use only carrier-approved decks for anything plan-specific, and keep the material ID in the notes." }));
+    main.append(h("details", { class: "form" }, h("summary", { text: "＋ Add a slide deck" }), deckForm(null)));
+  }
+
   function newCampaignForm() {
     const d = h("details", { class: "form" }, h("summary", { text: "＋ Add a campaign" }));
     const name = h("input", { class: "field", required: true, placeholder: "e.g. Kaimuki seminar, Nov 12" });

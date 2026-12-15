@@ -19,6 +19,7 @@ const DS = {
   team: process.env.NOTION_TEAM_MEETINGS_DS || "4198f469-b674-81ad-9cc2-000b1f3828ae",
   announce: process.env.NOTION_ANNOUNCEMENTS_DS || "4198f469-b674-8172-91fc-000b197e6166",
   comms: process.env.NOTION_COMMS_DS || "41e8f469-b674-8108-9e1e-000b25582876",
+  playbook: process.env.NOTION_PLAYBOOK_DS || "4378f469-b674-81ab-9310-000b47ca046e",
 };
 
 function read(p) {
@@ -52,6 +53,45 @@ function toCampaign(pg) {
     notes: read(p["Notes"]) || "", tracking: read(p["Tracking"]) || "",
   };
 }
+// Campaign Playbook: venues, rules and best practices, carrier slide decks.
+function toPlay(pg) {
+  const p = pg.properties;
+  const files = ((p["File"] || {}).files || []).map((f) => ({ name: f.name }));
+  return {
+    id: pg.id, url: pg.url, name: read(p["Name"]) || "", kind: read(p["Kind"]) || "Rule", channel: read(p["Channel"]) || "All",
+    area: read(p["Area"]) || "", room: read(p["Room"]) || "", capacity: read(p["Capacity"]), phone: read(p["Phone"]) || "",
+    email: read(p["Email"]) || "", website: read(p["Website"]) || "", cost: read(p["Cost"]) || "", av: read(p["AV"]) || "",
+    parking: read(p["Parking"]) || "", status: read(p["Status"]) || "", body: read(p["Body"]) || "", carrier: read(p["Carrier"]) || "",
+    link: read(p["Link"]) || "", campaigns: read(p["Campaign"]) || [], order: read(p["Order"]), checked: read(p["Checked"]),
+    files, edited: pg.last_edited_time,
+  };
+}
+function playProps(f) {
+  const props = {};
+  const txt = (k, name) => { if (k in f) props[name] = { rich_text: rich(f[k] || "") }; };
+  if ("name" in f) props["Name"] = { title: rich(f.name) };
+  for (const [k, name] of [["kind", "Kind"], ["channel", "Channel"], ["status", "Status"], ["carrier", "Carrier"]]) if (k in f) props[name] = sel(f[k]);
+  for (const [k, name] of [["area", "Area"], ["room", "Room"], ["cost", "Cost"], ["av", "AV"], ["parking", "Parking"], ["body", "Body"]]) txt(k, name);
+  if ("capacity" in f) props["Capacity"] = num(f.capacity);
+  if ("order" in f) props["Order"] = num(f.order);
+  if ("phone" in f) props["Phone"] = { phone_number: f.phone || null };
+  if ("email" in f) props["Email"] = { email: f.email || null };
+  for (const [k, name] of [["website", "Website"], ["link", "Link"]]) if (k in f) props[name] = { url: f[k] || null };
+  if ("checked" in f) props["Checked"] = day(f.checked);
+  if ("campaigns" in f) props["Campaign"] = { relation: (f.campaigns || []).map((id) => ({ id })) };
+  return props;
+}
+async function createPlay(f) {
+  return toPlay(await call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: DS.playbook }, properties: playProps(f) }));
+}
+async function updatePlay(id, f) {
+  return toPlay(await call("PATCH", `/pages/${id}`, { properties: playProps(f) }));
+}
+async function attachPlayFile(id, { buf, type, name }) {
+  const fid = await uploadFile(buf, type, name);
+  return toPlay(await call("PATCH", `/pages/${id}`, { properties: { File: { files: [{ type: "file_upload", file_upload: { id: fid }, name }] } } }));
+}
+
 function toContent(pg) {
   const p = pg.properties;
   return {
@@ -307,7 +347,7 @@ async function part(fn) {
 }
 
 async function getAll(today) {
-  const [pulse, campaigns, content, partners, field, portals, log, calls, callSessions, team, announcements, comms] = await Promise.all([
+  const [pulse, campaigns, content, partners, field, portals, log, calls, callSessions, team, announcements, comms, playbook] = await Promise.all([
     part(async () => (await queryAll(DS.pulse, {
       filter: { property: "Status", select: { does_not_equal: "Archived" } },
       sorts: [{ property: "Date", direction: "descending" }],
@@ -326,8 +366,9 @@ async function getAll(today) {
     part(async () => (await queryAll(DS.team, { sorts: [{ property: "When", direction: "descending" }] })).slice(0, 80).map(toTeamMeeting)),
     part(async () => (await queryAll(DS.announce, { sorts: [{ property: "Date", direction: "descending" }] })).slice(0, 40).map(toAnnouncement)),
     part(() => getComms(today)),
+    part(async () => (await queryAll(DS.playbook, { sorts: [{ property: "Order", direction: "ascending" }] })).map(toPlay)),
   ]);
-  return { pulse, campaigns, content, partners, field, portals, log, calls, callSessions, team, announcements, comms };
+  return { pulse, campaigns, content, partners, field, portals, log, calls, callSessions, team, announcements, comms, playbook };
 }
 
 // ---------- writes ----------
@@ -439,4 +480,5 @@ async function fileUrl(id, prop, i) {
 }
 
 module.exports = { getAll, setPulse, updateCampaign, createCampaign, updateContent, createContent, updatePartner, updatePortal, updateCall, createCallSession, updateCallSession,
-  updateTeamMeeting, createTeamMeeting, updateAnnouncement, createAnnouncement, archiveAnnouncement: archivePage, fileUrl, DS };
+  updateTeamMeeting, createTeamMeeting, updateAnnouncement, createAnnouncement, archiveAnnouncement: archivePage, fileUrl, DS,
+  createPlay, updatePlay, attachPlayFile, archivePlay: archivePage };

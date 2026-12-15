@@ -699,3 +699,50 @@ body.mc-screen .mc-top { display: none; }
 .cm-take { margin: 0; padding-left: 18px; font-size: 13.5px; color: var(--soft); }
 .cm-take li { margin: 2px 0; }
 .chip.cm-src { color: var(--uhc); border-color: #CCD9EC; }
+
+/* ---- Campaign Playbook ---- */
+.pb-switch { display: inline-flex; border: 1px solid var(--hair); border-radius: 999px; padding: 3px; margin: 0 0 18px; }
+.pb-switch button { border: 0; background: transparent; font: 600 13px var(--sans); color: var(--soft); padding: 6px 16px; border-radius: 999px; cursor: pointer; }
+.pb-switch button.on { background: var(--ink); color: var(--bg); }
+.pb-seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+.pb-seg button { border: 1px solid var(--hair); background: var(--bg); font: 600 13.5px var(--sans); color: var(--ink); padding: 8px 14px; border-radius: 10px; cursor: pointer; }
+.pb-seg button.on { border-color: var(--clay); box-shadow: inset 0 -2px 0 var(--clay); }
+.pb-seg .n { margin-left: 6px; font-weight: 500; color: var(--grey); }
+.pb-chs { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 18px; }
+.pb-chs .chip { cursor: pointer; background: var(--bg); }
+.pb-chs .chip.on { color: var(--bg); background: var(--ink); border-color: var(--ink); }
+.pb-gridwrap { overflow-x: auto; margin: 0 0 8px; border: 1px solid var(--hair); border-radius: 10px; }
+.pb-grid { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 13.5px; }
+.pb-grid th { text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--grey); font-weight: 600; padding: 9px 10px; border-bottom: 1px solid var(--hair); background: var(--paper, #faf8f4); }
+.pb-grid td { padding: 10px; border-bottom: 1px solid var(--hair); vertical-align: top; color: var(--ink); }
+.pb-grid tbody tr { cursor: pointer; }
+.pb-grid tbody tr:hover { background: rgba(0,0,0,.025); }
+.pb-grid tr.open { background: rgba(0,0,0,.035); }
+.pb-grid tr.pass td { opacity: .55; }
+.pb-grid .sub { font-size: 12px; color: var(--grey); margin-top: 2px; }
+.pb-grid td.c a { color: var(--ink); white-space: nowrap; }
+.pb-grid tr.pb-edit { cursor: default; background: transparent; }
+.pb-grid tr.pb-edit:hover { background: transparent; }
+.pb-note { white-space: pre-wrap; margin: 0 0 6px; }
+.pb-st { font: 600 12px var(--sans); border: 1px solid var(--hair); border-radius: 999px; padding: 3px 8px; background: var(--bg); color: var(--ink); }
+.pb-st.s-Booked { border-color: #9fd0a8; color: #15803d; }
+.pb-st.s-Held, .pb-st.s-Quoted { border-color: #f0c98a; color: #a15c07; }
+.pb-st.s-Called { border-color: #b7cdea; color: #1d4ed8; }
+.pb-st.s-Pass { color: #b91c1c; border-color: #efc2c2; }
+.pb-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.pb-form .row3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+.pb-form .field { display: block; width: 100%; box-sizing: border-box; font: 15px/1.4 var(--sans); color: var(--ink); background: var(--bg); border: 1px solid var(--hair); border-radius: 8px; padding: 8px 10px; margin: 0 0 12px; }
+.pb-form textarea.field { resize: vertical; }
+.pb-form .go { display: flex; gap: 10px; align-items: center; }
+.pb-h { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--clay-h); margin: 18px 0 8px; }
+.pb-rule { border: 1px solid var(--hair); border-radius: 10px; padding: 12px 14px; margin: 0 0 10px; background: var(--bg); }
+.pb-rule-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.pb-rule ul { margin: 8px 0 4px; padding-left: 18px; font-size: 14px; line-height: 1.5; color: var(--ink); }
+.pb-rule li { margin: 0 0 4px; }
+.pb-decks { display: grid; gap: 10px; margin: 0 0 10px; }
+.pb-deck { display: flex; gap: 12px; border: 1px solid var(--hair); border-radius: 10px; padding: 12px 14px; background: var(--bg); }
+.pb-deck-ic { flex: 0 0 44px; height: 54px; border-radius: 6px; background: #f3ece2; color: var(--clay-h); font: 700 12px var(--sans); display: flex; align-items: center; justify-content: center; }
+.pb-deck-b { flex: 1; min-width: 0; }
+.pb-deck-b b { display: block; margin: 4px 0 2px; }
+.pb-deck-acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+@media (max-width: 600px) { .pb-form .row3 { grid-template-columns: 1fr 1fr; } .pb-form .row2 { grid-template-columns: 1fr; } }

@@ -98,6 +98,7 @@ async function getAll() {
     portals: { rows: copy(state.portals) },
     log: { rows: copy(state.log) },
     calls: { rows: copy(state.calls) },
+    playbook: { rows: copy(state.playbook) },
     callSessions: { rows: copy(state.callSessions) },
     team: { rows: copy(state.team) },
     announcements: { rows: copy(state.announcements) },
@@ -145,6 +146,19 @@ async function updateAnnouncement(i, f) { return copy(Object.assign(find("announ
 async function createAnnouncement(f) { const r = { id: id(), url: null, created: new Date().toISOString(), message: "", pinned: false, postedOn: null, ...f }; state.announcements.unshift(r); return copy(r); }
 async function archiveAnnouncement(i) { state.announcements = state.announcements.filter((r) => r.id !== i); return { ok: true }; }
 async function fileUrl() { return null; }
+// Campaign Playbook (test data)
+state.playbook = [
+  { kind: "Venue", channel: "Seminar", name: "Test Diner – Windward (test data)", area: "Kaneohe", room: "Private room with TVs", capacity: 55, phone: "808-555-0101", cost: "Ask", av: "TVs", parking: "Free", status: "Called", body: "Test venue.", order: 1 },
+  { kind: "Venue", channel: "Seminar", name: "Test Hall (test data)", area: "Salt Lake", room: "Large hall", capacity: 180, phone: "808-555-0102", cost: "$1,600", av: "Projector $50", parking: "Free", status: "Idea", order: 2 },
+  { kind: "Rule", channel: "Seminar", name: "Educational vs. sales event", body: "Educational: general information only.\nSales: plan-specific; file with carriers.", order: 1 },
+  { kind: "Rule", channel: "Kiosk", name: "At the kiosk", body: "SOA before plan-specific talk.\nLog contacts in GHL the same day.", order: 1 },
+  { kind: "Deck", channel: "Seminar", name: "Medicare 101 (test data)", carrier: "Devoted", link: "https://example.com/deck", body: "Test deck.", order: 1 },
+].map((r) => ({ id: id(), url: null, area: "", room: "", capacity: null, phone: "", email: "", website: "", cost: "", av: "", parking: "", status: "", body: "", carrier: "", link: "", campaigns: [], checked: null, files: [], ...r }));
+async function createPlay(f) { const r = { id: id(), url: null, files: [], campaigns: [], ...f }; state.playbook.push(r); return copy(r); }
+async function updatePlay(i, f) { return copy(Object.assign(find("playbook", i), f)); }
+async function archivePlay(i) { state.playbook = state.playbook.filter((r) => r.id !== i); return { ok: true }; }
+async function attachPlayFile(i, { name }) { return copy(Object.assign(find("playbook", i), { files: [{ name }] })); }
 
 module.exports = { getAll, setPulse, updateCampaign, createCampaign, updateContent, createContent, updatePartner, updatePortal, updateCall, createCallSession, updateCallSession,
-  updateTeamMeeting, createTeamMeeting, updateAnnouncement, createAnnouncement, archiveAnnouncement, fileUrl };
+  updateTeamMeeting, createTeamMeeting, updateAnnouncement, createAnnouncement, archiveAnnouncement, fileUrl,
+  createPlay, updatePlay, archivePlay, attachPlayFile };
