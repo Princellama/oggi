@@ -1,14 +1,14 @@
 /* /leadhero — a page for Aaron. Same paper, ink and clay as the brief. */
 :root {
-  --sea: #2F6E79;
-  --sea-l: #DCEBEC;
-  --sand: #F3EEE4;
-  --leaf: #4E7A45;
-  --gold: #B88A2E;
-  --chart-new: #2F6E79;
-  --chart-sw: #8DB7BC;
-  --chart-ren: #D9B66B;
-  --chart-net: #C6613F;
+  --sea: var(--dk-fg-2F6E79, #2F6E79);
+  --sea-l: var(--dk-bg-DCEBEC, #DCEBEC);
+  --sand: var(--dk-bg-F3EEE4, #F3EEE4);
+  --leaf: var(--dk-fg-4E7A45, #4E7A45);
+  --gold: var(--dk-fg-B88A2E, #B88A2E);
+  --chart-new: var(--dk-fg-2F6E79, #2F6E79);
+  --chart-sw: var(--dk-fg-8DB7BC, #8DB7BC);
+  --chart-ren: var(--dk-fg-D9B66B, #D9B66B);
+  --chart-net: var(--dk-fg-C6613F, #C6613F);
 }
 body.lh { height: auto; min-height: 100%; color: var(--ink); }
 .lh-wrap { max-width: 920px; margin: 0 auto; padding: 0 22px; }
@@ -36,8 +36,8 @@ body.lh { height: auto; min-height: 100%; color: var(--ink); }
 .lh-stats span { font-size: 12.5px; color: var(--soft); line-height: 1.35; display: block; margin-top: 4px; }
 
 .lh-card { background: var(--bg); border: 1px solid var(--hair); border-radius: 14px; padding: 18px 18px 8px; margin: 14px 0; }
-.lh-thanks { background: var(--sea-l); border-color: #C3DADB; }
-.lh-close { background: var(--sand); border-color: #E6DCCB; }
+.lh-thanks { background: var(--sea-l); border-color: var(--dk-line-C3DADB, #C3DADB); }
+.lh-close { background: var(--sand); border-color: var(--dk-line-E6DCCB, #E6DCCB); }
 .lh-close p { font-size: 17px; color: var(--ink); }
 .lh-sign { font-family: var(--serif); }
 
@@ -52,8 +52,8 @@ body.lh { height: auto; min-height: 100%; color: var(--ink); }
 .lh-flow { margin: 10px 0 18px; }
 .lh-flow svg { width: 100%; height: auto; display: block; }
 .fl-box rect { fill: var(--wash); stroke: var(--hair); }
-.fl-mid rect { fill: #FBEDE7; stroke: #EDCBBE; }
-.fl-end rect { fill: var(--sea-l); stroke: #C3DADB; }
+.fl-mid rect { fill: var(--dk-fg-FBEDE7, #FBEDE7); stroke: var(--dk-fg-EDCBBE, #EDCBBE); }
+.fl-end rect { fill: var(--sea-l); stroke: var(--dk-fg-C3DADB, #C3DADB); }
 .fl-box text { text-anchor: middle; font: 600 14px var(--sans); fill: var(--ink); }
 .fl-box text.fl-sub { font: 400 11.5px var(--sans); fill: var(--soft); }
 .fl-arrow { fill: none; stroke: var(--grey); stroke-width: 1.6; marker-end: none; }
@@ -73,14 +73,14 @@ body.lh { height: auto; min-height: 100%; color: var(--ink); }
 .lh-item { border: 1px solid var(--hair); border-radius: 14px; padding: 16px; background: var(--bg); }
 .lh-item p { font-size: 14px; margin: 0; }
 .lh-chip { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .03em; border-radius: 999px; padding: 2px 9px; margin-bottom: 8px; }
-.c-retail { background: #EDE6F4; color: #5C4390; }
-.c-news { background: #F8E7D6; color: #8E5419; }
-.c-mail { background: #F7E3EA; color: #8D3A58; }
+.c-retail { background: var(--dk-bg-EDE6F4, #EDE6F4); color: var(--dk-fg-5C4390, #5C4390); }
+.c-news { background: var(--dk-bg-F8E7D6, #F8E7D6); color: var(--dk-fg-8E5419, #8E5419); }
+.c-mail { background: var(--dk-bg-F7E3EA, #F7E3EA); color: var(--dk-fg-8D3A58, #8D3A58); }
 .c-part { background: var(--sea-l); color: var(--sea); }
-.c-sys { background: #E8E8E3; color: #4B4A44; }
-.c-ev { background: #F4EFD9; color: #7A6421; }
-.c-prov { background: #E2ECF6; color: #2F5E9E; }
-.c-own { background: #F2E4DC; color: #8B4527; }
+.c-sys { background: var(--dk-bg-E8E8E3, #E8E8E3); color: var(--dk-fg-4B4A44, #4B4A44); }
+.c-ev { background: var(--dk-bg-F4EFD9, #F4EFD9); color: var(--dk-fg-7A6421, #7A6421); }
+.c-prov { background: var(--dk-bg-E2ECF6, #E2ECF6); color: var(--dk-fg-2F5E9E, #2F5E9E); }
+.c-own { background: var(--dk-bg-F2E4DC, #F2E4DC); color: var(--dk-fg-8B4527, #8B4527); }
 
 .lh-list { padding-left: 20px; max-width: 720px; }
 .lh-list li { margin: 0 0 10px; }
@@ -151,7 +151,7 @@ body.lh { height: auto; min-height: 100%; color: var(--ink); }
 .pl-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pl-head h3 { margin: 0 0 8px; }
 .pl-reset-row { margin: 0 0 4px; }
-.pl-reset { font: 600 13px var(--sans); color: var(--sea); background: var(--bg); border: 1px solid #C3DADB; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
+.pl-reset { font: 600 13px var(--sans); color: var(--sea); background: var(--bg); border: 1px solid var(--dk-line-C3DADB, #C3DADB); border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .pl-reset:hover { background: var(--sea-l); }
 .lh-grid-2 { grid-template-columns: repeat(2, 1fr); }
 .fl-col { text-anchor: middle; font: 600 11px var(--sans); letter-spacing: .08em; text-transform: uppercase; fill: var(--sea); }
