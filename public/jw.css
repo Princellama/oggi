@@ -1,8 +1,8 @@
 /* /jw: the Kalihi galaxy. Night sky, lookout-tower teal. */
 body.jw {
-  --jw-bg: #0E1A22; --jw-ink: #EAF1EE; --jw-soft: #9DB2AD; --jw-dim: #5F7672;
-  --jw-teal: #6FC3C0; --jw-line: rgba(157, 178, 173, .18); --jw-card: rgba(255, 255, 255, .035);
-  background: radial-gradient(ellipse at 50% -10%, #17303A 0%, var(--jw-bg) 60%) fixed, var(--jw-bg);
+  --jw-bg: var(--dk-bg-0E1A22, #0E1A22); --jw-ink: var(--dk-fg-EAF1EE, #EAF1EE); --jw-soft: var(--dk-fg-9DB2AD, #9DB2AD); --jw-dim: var(--dk-fg-5F7672, #5F7672);
+  --jw-teal: var(--dk-fg-6FC3C0, #6FC3C0); --jw-line: rgba(157, 178, 173, .18); --jw-card: rgba(255, 255, 255, .035);
+  background: radial-gradient(ellipse at 50% -10%, var(--dk-bg-17303A, #17303A) 0%, var(--jw-bg) 60%) fixed, var(--jw-bg);
   color: var(--jw-ink); height: auto; min-height: 100%; overflow-x: hidden;
 }
 #stars { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
@@ -14,7 +14,7 @@ body.jw {
 .jw-back:hover, .jw-lock:hover { color: var(--jw-ink); }
 .jw-main { padding-top: 30px; padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
 .jw-quiet { color: var(--jw-soft); font-size: 14px; }
-.jw-err { color: #F0A58C; font-size: 14px; }
+.jw-err { color: var(--dk-fg-F0A58C, #F0A58C); font-size: 14px; }
 
 .jw-glyph { width: 30px; height: 30px; color: var(--jw-teal); }
 .jw-title { font: 600 40px/1.1 var(--serif); margin: 10px 0 4px; color: var(--jw-ink); }
@@ -46,9 +46,9 @@ body.jw {
 .jw-done .jw-p { color: var(--jw-dim); }
 
 .jw-chip { display: inline-block; font: 600 11px/1 var(--sans); letter-spacing: .04em; padding: 5px 8px; border-radius: 999px; border: 1px solid var(--jw-line); color: var(--jw-soft); white-space: nowrap; }
-.jw-chip.Draft { color: #F2C66D; border-color: rgba(242, 198, 109, .4); }
-.jw-chip.Preparing { color: #F0A58C; border-color: rgba(240, 165, 140, .4); }
-.jw-chip.Ready { color: #8FD9A8; border-color: rgba(143, 217, 168, .4); }
+.jw-chip.Draft { color: var(--dk-fg-F2C66D, #F2C66D); border-color: rgba(242, 198, 109, .4); }
+.jw-chip.Preparing { color: var(--dk-fg-F0A58C, #F0A58C); border-color: rgba(240, 165, 140, .4); }
+.jw-chip.Ready { color: var(--dk-fg-8FD9A8, #8FD9A8); border-color: rgba(143, 217, 168, .4); }
 .jw-chip.next { color: var(--jw-bg); background: var(--jw-teal); border-color: var(--jw-teal); }
 
 /* a part card */
@@ -105,9 +105,9 @@ body.jw {
 .jw-alert-b b { font: 600 15.5px/1.35 var(--sans); }
 .jw-alert-d { white-space: pre-wrap; font: 13.5px/1.55 var(--sans); color: var(--jw-ink); opacity: .85; margin: 6px 0 0; }
 .lv-Action { border-color: rgba(240, 165, 140, .55); background: rgba(240, 165, 140, .07); }
-.lv-Action .jw-alert-i { background: #F0A58C; color: var(--jw-bg); }
+.lv-Action .jw-alert-i { background: var(--dk-bg-F0A58C, #F0A58C); color: var(--jw-bg); }
 .lv-Headsup { border-color: rgba(242, 198, 109, .45); }
-.lv-Headsup .jw-alert-i { background: rgba(242, 198, 109, .2); color: #F2C66D; }
+.lv-Headsup .jw-alert-i { background: rgba(242, 198, 109, .2); color: var(--dk-fg-F2C66D, #F2C66D); }
 .lv-Info .jw-alert-i { background: rgba(157, 178, 173, .15); color: var(--jw-soft); }
 .jw-alert.done { opacity: .55; }
 .jw-alert.done b { text-decoration: line-through; }
@@ -121,8 +121,8 @@ body.jw {
 .jw-seg button { background: none; border: 0; color: var(--jw-soft); font: 600 12px var(--sans); padding: 7px 12px; cursor: pointer; }
 .jw-seg button + button { border-left: 1px solid var(--jw-line); }
 .jw-seg button[aria-pressed="true"].s-Todo { background: rgba(157, 178, 173, .2); color: var(--jw-ink); }
-.jw-seg button[aria-pressed="true"].s-Doing { background: #F2C66D; color: var(--jw-bg); }
-.jw-seg button[aria-pressed="true"].s-Done { background: #8FD9A8; color: var(--jw-bg); }
+.jw-seg button[aria-pressed="true"].s-Doing { background: var(--dk-bg-F2C66D, #F2C66D); color: var(--jw-bg); }
+.jw-seg button[aria-pressed="true"].s-Done { background: var(--dk-bg-8FD9A8, #8FD9A8); color: var(--jw-bg); }
 .jw-crew { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; }
 .jw-person { display: inline-flex; align-items: center; gap: 7px; font-size: 13.5px; color: var(--jw-ink); }
 .jw-person i { font: 600 10.5px/1 var(--sans); font-style: normal; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: rgba(111, 195, 192, .18); color: var(--jw-teal); }
@@ -168,7 +168,7 @@ body.jw {
 .jw-p.small { font-size: 12.5px; color: var(--jw-soft); }
 .jw-dec { list-style: none; margin: 0; padding: 0; columns: 2 260px; column-gap: 24px; }
 .jw-dec li { break-inside: avoid; padding: 7px 0 7px 26px; position: relative; font-size: 14px; line-height: 1.45; }
-.jw-dec li::before { content: "✓"; position: absolute; left: 2px; top: 7px; color: #8FD9A8; font-weight: 700; }
+.jw-dec li::before { content: "✓"; position: absolute; left: 2px; top: 7px; color: var(--dk-fg-8FD9A8, #8FD9A8); font-weight: 700; }
 @media (max-width: 560px) {
   .jw-hero { flex-direction: column; align-items: flex-start; }
   .jw-tl li { grid-template-columns: 56px 1fr; }
@@ -193,7 +193,7 @@ body.jw {
 .jw-tile.hot { border-color: rgba(240, 165, 140, .55); background: rgba(240, 165, 140, .06); }
 .jw-tile h3 { margin: 0 0 10px; font: 600 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--jw-soft); display: flex; justify-content: space-between; }
 .jw-tile h3 b { color: var(--jw-teal); font-size: 13px; }
-.jw-tile.hot h3 b { color: #F0A58C; }
+.jw-tile.hot h3 b { color: var(--dk-fg-F0A58C, #F0A58C); }
 .jw-tile ul { list-style: none; margin: 0; padding: 0; }
 .jw-tile li { padding: 7px 0; border-top: 1px solid var(--jw-line); display: flex; flex-direction: column; gap: 2px; }
 .jw-tile li:first-child { border-top: 0; padding-top: 0; }
@@ -201,7 +201,7 @@ body.jw {
 .jw-tile li a:hover { color: var(--jw-teal); }
 .jw-tile li span, .jw-tile li a.sub { font-size: 12px; color: var(--jw-soft); }
 .jw-tile .lv { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 7px; vertical-align: 2px; }
-.jw-tile .lv.a { background: #F0A58C; } .jw-tile .lv.h { background: #F2C66D; }
+.jw-tile .lv.a { background: var(--dk-bg-F0A58C, #F0A58C); } .jw-tile .lv.h { background: var(--dk-bg-F2C66D, #F2C66D); }
 .jw-tile .jw-quiet { margin: 0; font-size: 13px; }
 .jw-tile .jw-links { margin-top: 10px; font-size: 12px; }
 
@@ -209,8 +209,8 @@ body.jw {
 .jw-replybtn { margin-top: 10px; background: none; border: 1px dashed rgba(111, 195, 192, .5); color: var(--jw-teal); border-radius: 8px; padding: 6px 12px; font: 600 12.5px var(--sans); cursor: pointer; }
 .jw-replybtn:hover { background: rgba(111, 195, 192, .08); }
 .jw-reply .jw-notewrap { margin-top: 10px; }
-.jw-chip.wait { color: #F2C66D; border-color: rgba(242, 198, 109, .4); }
-.jw-chip.hotchip { margin-top: 8px; color: #F0A58C; border-color: rgba(240, 165, 140, .45); }
+.jw-chip.wait { color: var(--dk-fg-F2C66D, #F2C66D); border-color: rgba(242, 198, 109, .4); }
+.jw-chip.hotchip { margin-top: 8px; color: var(--dk-fg-F0A58C, #F0A58C); border-color: rgba(240, 165, 140, .45); }
 .jw-alert.hit, .jw-assign.hit { outline: 2px solid var(--jw-teal); outline-offset: 2px; }
 
 /* official documents */
