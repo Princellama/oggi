@@ -28,7 +28,19 @@ const software = [
   { id: "t3", name: "Claude", category: "AI", purpose: "Runs the skills on this page.", cost: 200, renews: null, notion: "https://www.notion.so/" },
   { id: "t4", name: "Notion", category: "Productivity", purpose: "System of record for people and everything Oggi shows.", cost: null, renews: null, notion: "https://www.notion.so/" },
 ];
-async function list() { return JSON.parse(JSON.stringify({ skills, apps, software, errors: [], at: new Date().toISOString() })); }
+const flow = (channel, name, runs, status, when, does, stop, skill = "") => ({ id: "fl-" + name.toLowerCase().replace(/\W+/g, "-"), name, channel, runs, status, when, does, stop, skill, order: null, notion: "https://www.notion.so/" });
+const channels = [
+  flow("Main chat", "Morning brief", "On a schedule", "Running", "Daily, about 8:45 AM", "Reads mail, calendar and tasks and tells you what needs you today.", ""),
+  flow("Main chat", "Captures to Notion", "When you ask", "Running", "\"Process my captures\"", "Files Plaud notes, texts and screenshots into Notion.", "You pick when a name is a near match", "process-captures, to-notion"),
+  flow("CPA practice", "TaxDome messages", "When you ask", "Running", "On a TaxDome chat alert", "Reads each client chat and adds it to Oggi with a link.", "You reply to the client", "taxdome-messages"),
+  flow("CPA practice", "GE tax returns", "When you ask", "Testing", "Each period, per client", "Collects gross, figures the tax, fills hitax, saves the confirmation PDF.", "You submit the payment", "GE tax agent"),
+  flow("CPA practice", "GE watch", "On a schedule", "Proposed", "Monthly, before the 20th", "Lists clients whose gross numbers haven't come in and drafts the ask.", "You text or call the client"),
+  flow("Medicare agency", "Medicare Pulse and campaign count", "On a schedule", "Running", "Mon, Wed, Fri 6:40 AM", "Scans Medicare news and counts leads per campaign in GHL.", "", "medicare-marketing"),
+  flow("Medicare agency", "Sunfire enrollment", "When you ask", "Running", "After the client confirms a plan", "Fills the application, saves the Success PDF, drafts the welcome email.", "You and the client sign; you send", "sunfire-enrollment"),
+  flow("Apps and AI", "XTEINK morning dashboard", "On a schedule", "Running", "Daily, 4:41 AM", "Builds today's e-ink screen and deploys it.", ""),
+  flow("Personal", "Italian brief", "When you ask", "Running", "\"Italian brief\"", "Fills in new words and makes the lessons and quizzes you queued.", "", "italian-lesson"),
+];
+async function list() { return JSON.parse(JSON.stringify({ channels, skills, apps, software, errors: [], at: new Date().toISOString() })); }
 async function image(id) {
   const slug = String(id).replace(/^sk-/, "");
   const f = path.join(__dirname, ".claude", "skill-diagrams", slug + ".png");

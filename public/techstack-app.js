@@ -1,4 +1,4 @@
-/* Oggi · /techstack — Claude skills (each with its flow diagram), the apps Eric built, and his software and SaaS.
+/* Oggi · /techstack — Claude channels and their workflows (Claude Channels table), Claude skills (each with its flow diagram), the apps Eric built, and his software and SaaS.
    Everything is read live from Notion (Apps & AI Projects, Tech Stack Inventory), so a skill Claude adds or changes
    shows up here by itself. A thumbnail opens the diagram full screen: tap it for actual size, ← → for the next one. */
 (function () {
@@ -31,7 +31,50 @@
   const fmtAgo = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : new Date(iso).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
   const money = (n) => (n == null ? "" : "$" + Number(n).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "/mo");
   const fmtDay = (iso) => (iso ? new Date(String(iso).slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "");
-  const hit = (r) => !S.q || [r.title, r.name, r.slug, r.what, r.triggers, r.purpose, r.category, (r.stack || []).join(" ")].join(" ").toLowerCase().includes(S.q);
+  const hit = (r) => !S.q || [r.title, r.name, r.slug, r.what, r.triggers, r.purpose, r.category, (r.stack || []).join(" "), r.channel, r.when, r.does, r.stop, r.skill].join(" ").toLowerCase().includes(S.q);
+
+  // ---------- channels ----------
+  // Each workflow card is tagged: 🤖 Claude does it, 👤 a person has a step, ⏰ on a schedule / 💬 when you ask,
+  // and ends in a red 🛑 band where Claude stops for a person, or a green ✅ band when it runs to the end.
+  const CH = { "Main chat": { icon: "🏠", blurb: "Your desk: briefs, check-ins and anything that crosses areas. Sends each ask to the right channel." },
+    "CPA practice": { icon: "🧾", blurb: "Client work, GE returns, payroll, TaxDome, tax season." },
+    "Medicare agency": { icon: "🩺", blurb: "Quotes, calls, Scopes, enrollments, GHL, marketing." },
+    "Apps and AI": { icon: "💻", blurb: "Oggi, MILO, JIRO, princellama.com, Too Many Tabs." },
+    "Personal": { icon: "🌺", blurb: "Family, house, fitness, Italian, reading, ministry, trips." } };
+  const chKey = (c) => "ch-" + String(c).toLowerCase().replace(/[^a-z]+/g, "-");
+  function flowCard(f) {
+    const sched = f.runs === "On a schedule";
+    const tags = h("div", { class: "fl-tags" },
+      h("span", { title: sched ? "Runs on a schedule" : "Runs when you ask", text: sched ? "⏰" : "💬" }),
+      h("span", { title: "Claude does it", text: "🤖" }),
+      f.stop ? h("span", { title: "A person has a step", text: "👤" }) : null,
+      f.status !== "Running" ? h("em", { class: "fl-st " + f.status.toLowerCase(), text: f.status }) : null);
+    return h("article", { class: "fl-card" + (f.status === "Proposed" ? " proposed" : "") }, tags,
+      h("h4", null, f.notion ? h("a", { href: f.notion, target: "_blank", rel: "noopener", text: f.name }) : f.name),
+      f.when ? h("p", { class: "fl-when", text: f.when }) : null,
+      f.does ? h("p", { class: "fl-does", text: f.does }) : null,
+      f.skill ? h("code", { class: "ts-slug", text: f.skill }) : null,
+      f.stop ? h("p", { class: "fl-band stop" }, h("span", { text: "🛑" }), f.stop)
+             : h("p", { class: "fl-band auto" }, h("span", { text: "✅" }), "Runs to the end, nothing needs you"));
+  }
+  function renderChannels(main, flows) {
+    main.append(h("h2", { class: "sec" }, "Claude channels", h("small", { text: "what runs where, and where Claude stops for you" })));
+    main.append(h("p", { class: "fl-legend" },
+      ["🤖 Claude does it", "👤 A person has a step", "⏰ On a schedule", "💬 When you ask", "🛑 Stops here for you", "✅ Runs to the end"].map((t) => h("span", { text: t })),
+      h("span", { class: "fl-dash", text: "Proposed, not built yet" })));
+    if (!flows.length) { main.append(h("p", { class: "ts-empty", text: S.q ? "No workflow matches." : "No channels listed yet." })); return; }
+    const names = Object.keys(CH).concat([...new Set(flows.map((f) => f.channel))].filter((c) => !CH[c]));
+    for (const c of names) {
+      const list = flows.filter((f) => f.channel === c);
+      if (!list.length) continue;
+      const meta = CH[c] || { icon: "•", blurb: "" };
+      const auto = list.filter((f) => !f.stop).length;
+      main.append(h("div", { class: "fl-head " + chKey(c) },
+        h("h3", null, h("span", { text: meta.icon }), c),
+        h("p", { text: [meta.blurb, `${list.length} workflows, ${auto} run to the end on their own.`].filter(Boolean).join(" ") })),
+        h("div", { class: "fl-grid " + chKey(c) }, list.map(flowCard)));
+    }
+  }
 
   // ---------- cards ----------
   function card(r, gallery) {
@@ -57,22 +100,23 @@
     const main = $("#main");
     main.replaceChildren();
     const d = S.data;
-    const skills = d.skills.filter(hit), apps = d.apps.filter(hit), sw = d.software.filter(hit);
+    const skills = d.skills.filter(hit), apps = d.apps.filter(hit), sw = d.software.filter(hit), flows = (d.channels || []).filter(hit);
     main.append(h("div", { class: "ts-head" },
       h("div", null, h("h1", { text: "Tech stack" }),
-        h("p", { text: `${d.skills.length} Claude skills · ${d.apps.length} apps · ${d.software.length} software & SaaS` })),
+        h("p", { text: `${(d.channels || []).length} channel workflows · ${d.skills.length} Claude skills · ${d.apps.length} apps · ${d.software.length} software & SaaS` })),
       h("div", { class: "r" }, h("span", { text: "Updated " + fmtAgo(d.at) }),
         h("button", { class: "ts-btn", type: "button", onclick: () => load(true), text: "↻ Refresh" }))));
 
-    const search = h("input", { class: "ts-search", type: "search", placeholder: "Search skills, apps, software…", "aria-label": "Search", value: S.q });
+    const search = h("input", { class: "ts-search", type: "search", placeholder: "Search channels, skills, apps, software…", "aria-label": "Search", value: S.q });
     search.value = S.q;
     search.addEventListener("input", () => { S.q = search.value.trim().toLowerCase(); const pos = search.selectionStart; render(); const s = $(".ts-search"); s.focus(); try { s.setSelectionRange(pos, pos); } catch (e) { /* ok */ } });
     const tab = (k, label, n) => h("button", { type: "button", "aria-pressed": String(S.tab === k), onclick: () => { S.tab = k; try { localStorage.setItem("ts-tab", k); } catch (e) { /* ok */ } render(); } }, label, n != null ? h("b", { text: n }) : null);
     main.append(h("div", { class: "ts-bar" }, search,
-      h("div", { class: "ts-tabs", role: "group", "aria-label": "Show" }, tab("all", "All"), tab("skills", "Skills", skills.length), tab("apps", "Apps", apps.length), tab("software", "Software & SaaS", sw.length))));
+      h("div", { class: "ts-tabs", role: "group", "aria-label": "Show" }, tab("all", "All"), tab("channels", "Channels", flows.length), tab("skills", "Skills", skills.length), tab("apps", "Apps", apps.length), tab("software", "Software & SaaS", sw.length))));
 
     for (const e of d.errors || []) main.append(h("p", { class: "ts-note", text: e }));
 
+    if (S.tab === "all" || S.tab === "channels") renderChannels(main, flows);
     if (S.tab === "all" || S.tab === "skills") {
       main.append(h("h2", { class: "sec" }, "Claude skills", h("small", { text: "tap a diagram to view it" })));
       if (!skills.length) main.append(h("p", { class: "ts-empty", text: S.q ? "No skill matches." : "No skills yet." }));

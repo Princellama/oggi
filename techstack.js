@@ -1,4 +1,5 @@
 // /techstack — everything Eric runs on, in one place.
+// Channels: the workflows in each Claude Duet channel, from the Claude Channels table (who runs each step, where Claude stops).
 // Claude skills and the apps he built come from Apps & AI Projects (one row each; a skill's flow diagram is the
 // first image on its page, put there by Claude whenever a skill is added or changed). Software and SaaS come from
 // Tech Stack Inventory. Read live from Notion with a short cache, so a new or changed row shows up on its own.
@@ -9,7 +10,10 @@ const { _call: call, _read: read, _queryAll: queryAll } = N;
 const DS = {
   apps: process.env.NOTION_APPS_DS || "37ffdfc6-6d9f-400d-aa6c-0914fe968e9c",
   tools: process.env.NOTION_TOOLS_DS || "d3e23b18-70bf-45bf-b64c-f6dc1cde8070",
+  channels: process.env.NOTION_CHANNELS_DS || "43e8f469-b674-817c-b168-000ba257c8a7",
 };
+// The order the Claude Duet channels show in: the main chat first, then the four channels.
+const CHANNELS = ["Main chat", "CPA practice", "Medicare agency", "Apps and AI", "Personal"];
 const LIST_TTL = 5 * 60_000;
 let listCache = null; // { at, data }
 const pageCache = new Map(); // page id -> { edited, img: { url, exp }, triggers }
@@ -50,6 +54,15 @@ function toTool(pg) {
     cost: read(p["Monthly Cost"]), renews: read(p["Renewal Date"]), notion: pg.url };
 }
 
+// One workflow in a Claude Duet channel (Claude Channels table). Stops for Eric empty = runs to the end on its own.
+function toFlow(pg) {
+  const p = pg.properties;
+  const sel = (k) => (p[k] && p[k].select && p[k].select.name) || "";
+  return { id: pg.id, name: read(p["Name"]) || "", channel: sel("Channel") || "Main chat", runs: sel("Runs") || "When you ask",
+    status: sel("Status") || "Running", when: read(p["When"]) || "", does: read(p["Claude does"]) || "",
+    stop: read(p["Stops for Eric"]) || "", skill: read(p["Skill"]) || "", order: read(p["Order"]), notion: pg.url };
+}
+
 async function safe(fn, label) {
   try { return { rows: await fn() }; }
   catch (e) {
@@ -60,17 +73,21 @@ async function safe(fn, label) {
 
 async function list(fresh) {
   if (!fresh && listCache && Date.now() - listCache.at < LIST_TTL) return listCache.data;
-  const [apps, tools] = await Promise.all([
+  const [apps, tools, flows] = await Promise.all([
     safe(async () => (await queryAll(DS.apps, {})).map(toApp), "Apps & AI Projects"),
     safe(async () => (await queryAll(DS.tools, {})).map(toTool), "Tech Stack Inventory"),
+    safe(async () => (await queryAll(DS.channels, {})).map(toFlow), "Claude Channels"),
   ]);
+  const rank = (c) => { const i = CHANNELS.indexOf(c); return i < 0 ? 99 : i; };
+  const channels = flows.rows.filter((f) => f.status !== "Retired")
+    .sort((a, b) => rank(a.channel) - rank(b.channel) || (a.order ?? 999) - (b.order ?? 999) || a.name.localeCompare(b.name));
   const skills = apps.rows.filter((a) => a.kind === "skill").sort((a, b) => a.title.localeCompare(b.title));
   const built = apps.rows.filter((a) => a.kind === "app").sort((a, b) => (a.stage === "Live" ? 0 : 1) - (b.stage === "Live" ? 0 : 1) || a.title.localeCompare(b.title));
   const software = tools.rows.sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
   // Triggers come from each page body; fetch them alongside (cached per page edit).
   await Promise.all(skills.map(async (s) => { const d = await detail(s.id, s.edited).catch(() => null); s.triggers = d ? d.triggers : ""; s.hasImg = !!(d && d.img); }));
   await Promise.all(built.map(async (s) => { const d = await detail(s.id, s.edited).catch(() => null); s.hasImg = !!(d && d.img); }));
-  const data = { skills, apps: built, software, errors: [apps.error, tools.error].filter(Boolean), at: new Date().toISOString() };
+  const data = { channels, skills, apps: built, software, errors: [apps.error, tools.error, flows.error].filter(Boolean), at: new Date().toISOString() };
   listCache = { at: Date.now(), data };
   return data;
 }

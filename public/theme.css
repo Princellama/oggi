@@ -323,6 +323,19 @@
   --dk-bg-F3EEE4: #2B2416;
   --dk-bg-C8E6CF: #1E3924;
   --dk-bg-FBF7EA: #262114;
+  /* /techstack Channels */
+  --dk-line-9A9890: #5E5C55;
+  --dk-bg-FBFBF9: #1A1A18;
+  --dk-bg-FFF1D1: #2E2410;
+  --dk-fg-A3201E: #F3B1AF;
+  --dk-bg-FDE8E7: #2E1716;
+  --dk-fg-1D6B2C: #A9DDB3;
+  --dk-bg-E5F4E8: #14251A;
+  --dk-fg-6B6A64: #9C9A92;
+  --dk-fg-257DE0: #338CED;
+  --dk-fg-F47230: #E76624;
+  --dk-fg-00A888: #00A888;
+  --dk-fg-6A4CE2: #9887EF;
 }
 :root[data-theme="dark"] img:not([src$=".svg"]) { filter: brightness(.92); }
 :root[data-theme="dark"] .nav { background: rgba(24, 24, 22, .94); }
