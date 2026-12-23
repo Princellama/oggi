@@ -97,6 +97,14 @@
         h("div", { class: "areahead" }, pic && h("img", { src: src(pic), alt: "" }), h("div", {}, h("h2", {}, a.name), h("p", { class: "muted small" }, a.goals.length + (a.goals.length === 1 ? " goal" : " goals")))),
         h("div", { class: "goals" }, a.goals.map(goal))), { pic, count: a.goals.length, area: true }]);
     });
+    // Net worth: Eric's view-only copy when he has it switched on, otherwise a line to ask him for it.
+    const nwBox = h("div", {}, h("p", { class: "muted" }, "Loading…"));
+    add("networth", "Net worth", nwBox);
+    const nwOff = (msg) => nwBox.replaceChildren(h("p", { class: "note" }, msg || "Eric's net worth page is private right now. Contact Eric to request access."));
+    fetch(base ? base + "/networth" : "/api/networth/mentor", { credentials: base ? "omit" : "same-origin", cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((nw) => { if (!nw || nw.on === false || !window.NetWorthView) return nwOff(nw && nw.message); window.NetWorthView.render(nwBox, nw, { title: false }); })
+      .catch(() => nwOff());
     if (d.timeline) {
       const all = d.areas.flatMap((a) => a.goals.flatMap((g) => g.checks.map((c) => ({ d: c.d, t: c.t, g: g.title })))).sort((x, y) => x.d.localeCompare(y.d));
       const qs = ["January to March", "April to June", "July to September", "October to December"].map((n, q) => [n, all.filter((c) => Math.floor((Number(c.d.slice(5, 7)) - 1) / 3) === q)]).filter((x) => x[1].length);
