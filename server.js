@@ -25,6 +25,7 @@ const jwstore = DEMO ? require("./jw-demo") : require("./jw");
 const libri = DEMO ? require("./libri-demo") : require("./libri");
 const coinstore = DEMO ? require("./coin-demo") : require("./coin");
 const techstack = DEMO ? require("./techstack-demo") : require("./techstack");
+const vboard = require("./visionboard");
 
 const PORT = process.env.PORT || 8080;
 const SECRET = process.env.SESSION_SECRET || (DEMO ? "demo-secret" : null);
@@ -1280,6 +1281,26 @@ app.get("/vibrations.js", (req, res) => {
   res.set("Cache-Control", "no-cache").type("application/javascript");
   res.sendFile(path.join(__dirname, "private", "vibrations.js"));
 });
+
+// ---------- /VisionBoard ----------
+// Eric's yearly vision board: the board, a timeline with quarterly check-ins, habits and routines, and the
+// 2026 review. Signed in only. The page code is public; its content comes decrypted from visionboard.js.
+app.get(["/VisionBoard", "/VisionBoard/", "/VisionBoard/:sub"], (req, res) => {
+  if (!authed(req)) return res.redirect("/");
+  res.set("Cache-Control", "no-cache").set("X-Robots-Tag", "noindex");
+  res.sendFile(path.join(__dirname, "public", "visionboard.html"));
+});
+app.get("/api/visionboard", requireAuth, wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(await vboard.getData());
+}));
+app.get("/api/visionboard/img/:k", requireAuth, wrap(async (req, res) => {
+  if (!/^[\w-]{1,40}$/.test(req.params.k)) throw bad("image");
+  const buf = await vboard.getImage(req.params.k);
+  if (!buf) { res.set("Content-Type", "image/svg+xml").set("Cache-Control", "no-store"); return res.send(PLACEHOLDER); }
+  res.set("Content-Type", "image/jpeg").set("Cache-Control", "private, max-age=86400");
+  res.send(buf);
+}));
 
 // ---------- static ----------
 app.use(express.static(path.join(__dirname, "public"), {

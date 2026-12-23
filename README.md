@@ -151,6 +151,19 @@ Route A plan (Nov 2026): the page opens with a filterable timeline (badges for p
 
 Route A plan (added 23 Nov 2026): the page opens with a filterable timeline of the Hawaii-to-California conversion (badges for parties, HI/CA/FED, CONFIRM, CANCEL, ARTICLES, ERIC CHECK-IN, DEADLINE), the articles and cancel lists, a Hawaii-to-California routine table and California sales-tax learning links. Ticks save like the other checklists ("Route A timeline done" in the row's Notes). The page script lives in `private/vibrations.js`, served signed-in at `/vibrations.js`, because the CSP blocks inline scripts. Account numbers stay in Notion, not in the repo.
 
+## VisionBoard (/VisionBoard)
+
+Eric's yearly vision board, added 23 Dec 2026 from the mockup he approved. Signed in only; **Vision** in the bottom nav. Four pages share a header with three themes (Paper, Night, Riviera):
+
+- **Board** (`/VisionBoard`): the North Star and counts; **See all** (photo tiles for every goal, filter by area; a tile opens a side panel with the metric, now and target, how, the habits that build it and the check-ins) and **By category** (a map with the year in the middle and the six areas around it; tapping an area reveals its goals as cards); **Words to live by** (non-negotiables, keystone habits, mindset).
+- **Timeline & check-ins** (`/VisionBoard/timeline`): each area's check-ins across the year, a slider for "where should I be by…", what's due by then, and a quarterly check-in (Q1 to Q4) with questions for a talk with Claude.
+- **Habits & routines** (`/VisionBoard/habits`): eight habit principles (Atomic Habits, The Power of Habit), the habits by time of day and weekly or monthly, each with its cue, two-minute start, principle and the goals it builds, and a weekly tracker that flags two misses in a row.
+- **2026 review** (`/VisionBoard/2026`): hit, missed and carried, deleted, unexpected wins, the 2026 board image, and reflection boxes.
+
+The theme, the tracker (reset each Monday) and the reflections are kept on the device.
+
+**Nothing personal is readable in this repo.** `public/visionboard-pages.js` holds only templates and page logic; the goals, habits, review and photos are in `data/visionboard.enc` (AES-256-GCM over gzip, format `VB1` + 12-byte IV + 16-byte tag + ciphertext). `visionboard.js` opens it with the key from the Notion page titled **VisionBoard key** (first code block, `{"key":"<base64>"}`; found by title, or set `VISIONBOARD_PAGE`), or from `VISIONBOARD_KEY`. The page must be connected to the oggi integration (putting it under the Oggi row of Apps & AI Projects does that). Without a key the page says so and the rest of Oggi is unaffected. Served signed in by `GET /api/visionboard` and `GET /api/visionboard/img/:key`. To change the board, Claude rebuilds the bundle from its generator (kept in Eric's project files, not here) and commits a new `.enc`.
+
 ## Run it locally
 
 ```
