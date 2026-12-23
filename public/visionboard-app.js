@@ -17,7 +17,7 @@
     setState(patch) {
       Object.assign(this.state, patch);
       if ("theme" in patch) LS("vb.theme", this.state.theme);
-      const keep = Object.assign({}, this.state); delete keep.sel; delete keep.theme;
+      const keep = Object.assign({}, this.state); delete keep.sel; delete keep.theme; delete keep.poster; delete keep.png;
       LS("vb.state." + page, { weekOf, s: keep });
       draw();
     }
@@ -90,7 +90,7 @@
   }
 
   let comp, tree, first = true;
-  const WRAP = (inner) => '<div style="min-height: 100vh; box-sizing: border-box; background-color: {{ T.bg }}; background-image: repeating-linear-gradient(0deg, transparent 0 31px, {{ T.lines }} 31px 32px); color: {{ T.ink }}; font-family: \'Josefin Sans\', system-ui, sans-serif; font-size: 17px; line-height: 1.5; padding: 24px 16px 96px"><div style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px">' + inner + "</div></div>";
+  const WRAP = (inner) => '<div class="vb-outer" style="min-height: 100vh; box-sizing: border-box; background-color: {{ T.bg }}; background-image: repeating-linear-gradient(0deg, transparent 0 31px, {{ T.lines }} 31px 32px); color: {{ T.ink }}; font-family: \'Josefin Sans\', system-ui, sans-serif; font-size: 17px; line-height: 1.5; padding: 24px 16px 96px"><div class="vb-inner" style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px">' + inner + "</div></div>";
 
   function draw() {
     handlers = [];
@@ -118,6 +118,24 @@
     fire(e, "change");
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && comp && comp.state.sel && page === "main") comp.setState({ sel: null }); });
+
+  // One-page board as a PNG: html2canvas (vendored, MIT) on #vb-poster at full size.
+  function loadH2C() {
+    if (window.html2canvas) return Promise.resolve(window.html2canvas);
+    return new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "/vendor/html2canvas.min.js"; sc.onload = () => ok(window.html2canvas); sc.onerror = no; document.head.appendChild(sc); });
+  }
+  window.vbSavePng = async function () {
+    const h2c = await loadH2C();
+    const wrap = document.getElementById("vb-poster-wrap"), el = document.getElementById("vb-poster");
+    const z = wrap.style.zoom; wrap.style.zoom = "1";
+    try {
+      await Promise.all(Array.from(el.querySelectorAll("img")).map((im) => (im.complete ? null : new Promise((r) => { im.onload = im.onerror = r; }))));
+      const canvas = await h2c(el, { scale: 1.5, useCORS: true, backgroundColor: null, logging: false, windowWidth: 1700 });
+      const blob = await new Promise((r) => canvas.toBlob(r, "image/png"));
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "VisionBoard-2027.png";
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } finally { wrap.style.zoom = z; }
+  };
 
   function fail(msg) {
     root.innerHTML = '<div style="max-width: 560px; margin: 80px auto; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.5"><p style="font-size: 13px; letter-spacing: 0.2em; font-weight: 700">OGGI / VISIONBOARD</p><p>' + esc(msg) + '</p><p><a href="/">Back to Oggi</a></p></div>';

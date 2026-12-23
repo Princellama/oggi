@@ -18,3 +18,15 @@ textarea{font:inherit}
 @media (prefers-reduced-motion: reduce){.vb-dot,.vb-sweep,.vb-rise,.vb-fade,.vb-slide,.vb-tile{animation:none;transition:none}}
 html{background:#EDE6DD}
 #vb button:focus-visible,#vb a:focus-visible,#vb input:focus-visible,#vb textarea:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+
+/* Print: only the one-page board, landscape, scaled to the page. */
+@media print {
+  @page { size: 11in 8.5in; margin: 0.25in; }
+  html, body { background: #fff !important; }
+  .vb-outer { min-height: 0 !important; padding: 0 !important; background: none !important; }
+  .vb-inner > :not(.vb-poster-layer) { display: none !important; }
+  .vb-poster-layer { position: static !important; background: none !important; padding: 0 !important; overflow: visible !important; animation: none !important; }
+  .vb-noprint { display: none !important; }
+  #vb-poster-wrap { zoom: 0.62 !important; margin: 0 !important; }
+  #vb-poster * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

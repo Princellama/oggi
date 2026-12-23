@@ -160,6 +160,8 @@ Eric's yearly vision board, added 23 Dec 2026 from the mockup he approved. Signe
 - **Habits & routines** (`/VisionBoard/habits`): eight habit principles (Atomic Habits, The Power of Habit), the habits by time of day and weekly or monthly, each with its cue, two-minute start, principle and the goals it builds, and a weekly tracker that flags two misses in a row.
 - **2026 review** (`/VisionBoard/2026`): hit, missed and carried, deleted, unexpected wins, the 2026 board image, and reflection boxes.
 
+**Print or save** on the Board opens the whole year on one page (the North Star, the six areas as columns with every goal's photo, title, target and date, and the non-negotiables): **Print or save as PDF** prints it landscape on one sheet, **Save as PNG** downloads `VisionBoard-2027.png` (html2canvas from `public/vendor`).
+
 The theme, the tracker (reset each Monday) and the reflections are kept on the device.
 
 **Nothing personal is readable in this repo.** `public/visionboard-pages.js` holds only templates and page logic; the goals, habits, review and photos are in `data/visionboard.enc` (AES-256-GCM over gzip, format `VB1` + 12-byte IV + 16-byte tag + ciphertext). `visionboard.js` opens it with the key from the Notion page titled **VisionBoard key** (first code block, `{"key":"<base64>"}`; found by title, or set `VISIONBOARD_PAGE`), or from `VISIONBOARD_KEY`. The page must be connected to the oggi integration (putting it under the Oggi row of Apps & AI Projects does that). Without a key the page says so and the rest of Oggi is unaffected. Served signed in by `GET /api/visionboard` and `GET /api/visionboard/img/:key`. To change the board, Claude rebuilds the bundle from its generator (kept in Eric's project files, not here) and commits a new `.enc`.
