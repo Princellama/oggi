@@ -24,6 +24,7 @@ const fitstore = DEMO ? require("./fit-demo") : require("./fit");
 const jwstore = DEMO ? require("./jw-demo") : require("./jw");
 const libri = DEMO ? require("./libri-demo") : require("./libri");
 const coinstore = DEMO ? require("./coin-demo") : require("./coin");
+const nworth = DEMO ? require("./networth-demo") : require("./networth");
 const techstack = DEMO ? require("./techstack-demo") : require("./techstack");
 const vboard = require("./visionboard");
 const vshare = require("./vbshare");
@@ -717,6 +718,42 @@ app.patch("/api/coin/reimb/:id", requireAuth, wrap(async (req, res) => res.json(
 app.get("/coin", (req, res) => { res.set("Cache-Control", "no-cache"); res.sendFile(path.join(__dirname, "public", "coin.html")); });
 app.get(["/coin/strategy", "/coin/strategy/"], (req, res) => { res.set("Cache-Control", "no-cache"); res.sendFile(path.join(__dirname, "public", "coin-strategy.html")); });
 
+// ---------- /networth ----------
+// Net worth, a lite balance sheet, money in and out by month and the path to the target (networth.js).
+// Figures live in Notion only. A view-only copy reaches mentors through /api/v/:token/networth below.
+const NW_TYPES = ["Cash", "Investments", "Retirement", "Real estate", "Business", "Vehicle", "Other", "Mortgage", "Loan", "Other debt"];
+const nwId = (v) => { if (!/^(new|[\w-]{1,40})$/.test(String(v))) throw bad("id"); return v; };
+const nwMoney = (v, what) => { const n = Number(String(v == null ? "" : v).replace(/[$,\s]/g, "")); if (!isFinite(n) || n < 0 || n > 1e10) throw bad(`Enter ${what} as a number.`); return Math.round(n * 100) / 100; };
+app.get("/networth", (req, res) => { if (!authed(req)) return res.redirect("/"); res.set("Cache-Control", "no-cache").set("X-Robots-Tag", "noindex"); res.sendFile(path.join(__dirname, "public", "networth.html")); });
+app.get("/api/networth", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await nworth.mine()); }));
+app.get("/api/networth/settings", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await nworth.settings()); }));
+app.put("/api/networth/account/:id", requireAuth, wrap(async (req, res) => {
+  const b = req.body || {};
+  const name = vbStr(b.name, 80); if (!name) throw bad("Give the account a name.");
+  const kind = b.kind === "Owe" ? "Owe" : "Own";
+  const type = NW_TYPES.includes(b.type) ? b.type : kind === "Owe" ? "Other debt" : "Other";
+  await nworth.saveAccount(nwId(req.params.id), { name, kind, type, value: nwMoney(b.value, "the value"), note: vbStr(b.note, 300) });
+  res.json({ ok: true });
+}));
+app.delete("/api/networth/account/:id", requireAuth, wrap(async (req, res) => { await nworth.deleteAccount(nwId(req.params.id)); res.json({ ok: true }); }));
+app.put("/api/networth/flow/:id", requireAuth, wrap(async (req, res) => {
+  const b = req.body || {};
+  const month = String(b.month || ""); if (!/^20\d{2}-(0[1-9]|1[0-2])$/.test(month)) throw bad("Pick a month.");
+  const line = vbStr(b.line, 60); if (!line) throw bad("Say where the money came from or went.");
+  await nworth.saveFlow(nwId(req.params.id), { month, kind: b.kind === "Out" ? "Out" : "In", line, amount: nwMoney(b.amount, "the amount") });
+  res.json({ ok: true });
+}));
+app.delete("/api/networth/flow/:id", requireAuth, wrap(async (req, res) => { await nworth.deleteFlow(nwId(req.params.id)); res.json({ ok: true }); }));
+app.put("/api/networth/goal", requireAuth, wrap(async (req, res) => {
+  const b = req.body || {}, f = {};
+  if ("target" in b) f.target = b.target === "" || b.target == null ? null : nwMoney(b.target, "the target");
+  if ("incomeGoal" in b) f.incomeGoal = b.incomeGoal === "" || b.incomeGoal == null ? null : nwMoney(b.incomeGoal, "the income goal");
+  if ("by" in b) { if (b.by && !/^\d{4}-\d{2}-\d{2}$/.test(b.by)) throw bad("Pick a date."); f.by = b.by || null; }
+  if ("mentor" in b) f.mentor = b.mentor === true;
+  await nworth.saveGoal(f);
+  res.json({ ok: true });
+}));
+
 // ---------- /feeding ----------
 // The Nov 11 SCE lunch for 70 at Kingdom Hall C: dishes and cooks, supplies, the timeline, notes.
 // One Notion table (Feeding), one row per thing. Private to Eric like the rest of Oggi.
@@ -1389,6 +1426,16 @@ app.post("/api/v/:token/comment", vWrap(async (req, res) => {
   const name = vbStr(req.body.name, 60);
   if (!name) throw bad("Add your name.");
   res.json({ comments: await vshare.publicComment(t, { name, goal: vbGoal(req.body.goal), text: vbText(req.body.text) }) });
+}));
+
+// The Net Worth page's view-only copy for whoever holds the live mentor link. Only when Eric has switched
+// it on (Mentor view on Net Worth Goal); otherwise just { on: false }. Never card names, limits or Coin.
+app.get("/api/v/:token/networth", vWrap(async (req, res) => {
+  const t = vToken(req);
+  await vshare.publicView(t); // throws 404 unless the link is live
+  res.set("Cache-Control", "no-store");
+  const v = await nworth.mentor();
+  res.json(v.on ? v : { on: false, message: "Eric's net worth page is private right now. Contact Eric to request access." });
 }));
 
 // ---------- static ----------
