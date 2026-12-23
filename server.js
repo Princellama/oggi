@@ -26,6 +26,7 @@ const libri = DEMO ? require("./libri-demo") : require("./libri");
 const coinstore = DEMO ? require("./coin-demo") : require("./coin");
 const techstack = DEMO ? require("./techstack-demo") : require("./techstack");
 const vboard = require("./visionboard");
+const vshare = require("./vbshare");
 
 const PORT = process.env.PORT || 8080;
 const SECRET = process.env.SESSION_SECRET || (DEMO ? "demo-secret" : null);
@@ -1285,6 +1286,12 @@ app.get("/vibrations.js", (req, res) => {
 // ---------- /VisionBoard ----------
 // Eric's yearly vision board: the board, a timeline with quarterly check-ins, habits and routines, and the
 // 2026 review. Signed in only. The page code is public; its content comes decrypted from visionboard.js.
+// /VisionBoard/share is where Eric picks what a mentor sees; /VisionBoard/preview shows it as they would.
+app.get(["/VisionBoard/share", "/VisionBoard/preview"], (req, res) => {
+  if (!authed(req)) return res.redirect("/");
+  res.set("Cache-Control", "no-store");
+  res.sendFile(path.join(__dirname, "public", req.path.endsWith("/share") ? "vbshare.html" : "vbview.html"));
+});
 app.get(["/VisionBoard", "/VisionBoard/", "/VisionBoard/:sub"], (req, res) => {
   if (!authed(req)) return res.redirect("/");
   res.set("Cache-Control", "no-cache").set("X-Robots-Tag", "noindex");
@@ -1327,6 +1334,61 @@ app.get("/api/visionboard/img/:k", requireAuth, wrap(async (req, res) => {
   if (!buf) { res.set("Content-Type", "image/svg+xml").set("Cache-Control", "no-store"); return res.send(PLACEHOLDER); }
   res.set("Content-Type", "image/jpeg").set("Cache-Control", "private, max-age=86400");
   res.send(buf);
+}));
+
+// Sharing with a mentor. Eric's side needs his sign-in; /v/<token> is public but answers only to the live
+// token, and only with what vbshare.js lets through. It never sets or reads the Oggi session.
+const vbNote = (v) => String(v == null ? "" : v).replace(/\r\n?/g, "\n").trim();
+const vbGoal = (v) => { const g = String(v || ""); if (g && !/^[\w-]{1,40}$/.test(g)) throw bad("goal"); return g; };
+const vbText = (v) => { const t = vbNote(v); if (!t) throw bad("Write a comment first."); if (t.length > 3000) throw bad("Keep it under 3,000 characters."); return t; };
+app.get("/api/visionboard/share", requireAuth, wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const m = await vshare.mine();
+  res.json({ ...m, token: undefined, link: m.token ? `${BASE_URL}/v/${m.token}` : "" });
+}));
+app.put("/api/visionboard/share", requireAuth, wrap(async (req, res) => { await vshare.save(req.body || {}); res.json({ ok: true }); }));
+app.get("/api/visionboard/share/new", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json({ n: await vshare.unseen() }); }));
+app.post("/api/visionboard/share/seen", requireAuth, wrap(async (req, res) => { await vshare.markSeen(); res.json({ ok: true }); }));
+app.get("/api/visionboard/share/preview", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await vshare.preview()); }));
+app.post("/api/visionboard/share/comment", requireAuth, wrap(async (req, res) => {
+  await vshare.addComment({ by: "eric", name: "Eric", goal: vbGoal(req.body.goal), text: vbText(req.body.text) });
+  res.json({ ok: true });
+}));
+app.delete("/api/visionboard/share/comment/:id", requireAuth, wrap(async (req, res) => {
+  if (!/^[0-9a-f]{16}$/.test(req.params.id)) throw bad("id");
+  await vshare.removeComment(req.params.id);
+  res.json({ ok: true });
+}));
+
+const vTries = new Map(); // ip -> { n, since }, for comments
+function vLimit(ip) {
+  const now = Date.now();
+  if (vTries.size > 5000) vTries.clear();
+  const f = vTries.get(ip);
+  if (!f || now - f.since > 10 * 60_000) { vTries.set(ip, { n: 1, since: now }); return true; }
+  return ++f.n <= 20;
+}
+const vToken = (req) => { const t = req.params.token; if (!/^[\w-]{32}$/.test(t)) { const e = new Error("This link isn't active. Ask Eric for a new one."); e.status = 404; throw e; } return t; };
+app.get("/v/:token", (req, res) => { res.set("Cache-Control", "no-store"); res.sendFile(path.join(__dirname, "public", "vbview.html")); });
+// Visitors only ever see messages meant for them, never a raw Notion error.
+const vWrap = (fn) => (req, res) => fn(req, res).catch((e) => {
+  if (!e.status || e.status >= 500) { console.error("shared board", e.message); return res.status(503).json({ error: "The board can't load just now. Try again in a minute." }); }
+  res.status(e.status).json({ error: e.message });
+});
+app.get("/api/v/:token", vWrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await vshare.publicView(vToken(req))); }));
+app.get("/api/v/:token/img/:k", vWrap(async (req, res) => {
+  const t = vToken(req);
+  const buf = /^[\w-]{1,40}$/.test(req.params.k) ? await vshare.publicImage(t, req.params.k) : null;
+  if (!buf) return res.status(404).end();
+  res.set("Content-Type", "image/jpeg").set("Cache-Control", "private, max-age=600");
+  res.send(buf);
+}));
+app.post("/api/v/:token/comment", vWrap(async (req, res) => {
+  const t = vToken(req);
+  if (!vLimit(req.ip || "?")) return res.status(429).json({ error: "That's a lot of comments at once. Try again in ten minutes." });
+  const name = vbStr(req.body.name, 60);
+  if (!name) throw bad("Add your name.");
+  res.json({ comments: await vshare.publicComment(t, { name, goal: vbGoal(req.body.goal), text: vbText(req.body.text) }) });
 }));
 
 // ---------- static ----------

@@ -1,6 +1,6 @@
 // Cache the app shell so the brief opens with a weak signal.
 // The brief data itself is cached by the page (last good copy), never here.
-const SHELL = "oggi-shell-v64";
+const SHELL = "oggi-shell-v65";
 const FILES = ["/", "/index.html", "/styles.css", "/theme.css", "/theme.js", "/app.js", "/fonts/fraunces-latin-600-normal.woff2", "/icons/icon.svg", "/manifest.webmanifest", "/medicare", "/medicare.css", "/medicare-app.js", "/medicare-data.js", "/medicare-present.js", "/flown", "/flown.css", "/flown-app.js", "/cpa", "/cpa.css", "/cpa-app.js", "/italian", "/italian.css", "/italian-app.js", "/italian-freq.json", "/feeding", "/feeding.css", "/feeding-app.js", "/coach", "/coach.css", "/coach-app.js", "/icons/roger.svg", "/fit", "/fit.css", "/fit-app.js", "/fit-data.js", "/icons/london.svg", "/icons/loris.svg", "/typewriter.js", "/coin", "/coin.css", "/coin-app.js", "/icons/covey.svg"];
 
 self.addEventListener("install", (e) => {
@@ -12,7 +12,7 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return; // always live
+  if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/") || url.pathname.startsWith("/v/")) return; // always live
   // network first, cache as fallback
   e.respondWith(
     fetch(e.request)

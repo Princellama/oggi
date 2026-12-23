@@ -89,12 +89,14 @@
     while (a.length > b.length) from.removeChild(from.lastChild);
   }
 
+  let newComments = ""; // " (2 new)" on the Share tab
   let comp, tree, first = true;
   const WRAP = (inner) => '<div class="vb-outer" style="min-height: 100vh; box-sizing: border-box; background-color: {{ T.bg }}; background-image: repeating-linear-gradient(0deg, transparent 0 31px, {{ T.lines }} 31px 32px); color: {{ T.ink }}; font-family: \'Josefin Sans\', system-ui, sans-serif; font-size: 17px; line-height: 1.5; padding: 24px 16px 96px"><div class="vb-inner" style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px">' + inner + "</div></div>";
 
   function draw() {
     handlers = [];
     const vals = comp.renderVals();
+    vals.newComments = newComments;
     document.documentElement.style.background = vals.T.bg;
     const html = render(tree, [vals]);
     const tmp = document.createElement("div"); tmp.innerHTML = html;
@@ -205,5 +207,7 @@
     Object.assign(comp.state, patch);
     draw();
   }
-  boot({}).catch(() => fail("The vision board couldn't load just now. Check the connection and refresh."));
+  boot({}).catch(() => fail("The vision board couldn't load just now. Check the connection and refresh."))
+    .then(() => (comp ? fetch("/api/visionboard/share/new", { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : { n: 0 })).then((j) => { if (j.n) { newComments = " (" + j.n + " new)"; draw(); } }) : null))
+    .catch(() => {});
 })();

@@ -17,13 +17,14 @@ let cache = null; // { at, data, img }
 
 const H = () => ({ Authorization: `Bearer ${process.env.NOTION_TOKEN}`, "Notion-Version": "2025-09-03", "Content-Type": "application/json" });
 // The key page is found by its title unless VISIONBOARD_PAGE names it.
+let keyId = null;
 async function keyPage() {
-  if (PAGE) return PAGE;
+  if (PAGE || keyId) return PAGE || keyId;
   const res = await fetch("https://api.notion.com/v1/search", { method: "POST", headers: H(), body: JSON.stringify({ query: "VisionBoard key", filter: { property: "object", value: "page" }, page_size: 10 }) });
   if (!res.ok) return null;
   const j = await res.json();
   const hit = (j.results || []).find((p) => Object.values(p.properties || {}).some((v) => v.type === "title" && (v.title || []).map((t) => t.plain_text).join("").trim() === "VisionBoard key"));
-  return hit ? hit.id : null;
+  return hit ? (keyId = hit.id) : null;
 }
 
 async function notionKey() {
@@ -206,4 +207,4 @@ async function getImage(k) {
   return b64 ? Buffer.from(b64, "base64") : null;
 }
 
-module.exports = { getData, getImage, saveGoal, deleteGoal, setPhoto };
+module.exports = { getData, getImage, saveGoal, deleteGoal, setPhoto, api, keyPage, useNotion };

@@ -168,6 +168,14 @@ The theme, the tracker (reset each Monday) and the reflections are kept on the d
 
 **Nothing personal is readable in this repo.** `public/visionboard-pages.js` holds only templates and page logic; the goals, habits, review and photos are in `data/visionboard.enc` (AES-256-GCM over gzip, format `VB1` + 12-byte IV + 16-byte tag + ciphertext). `visionboard.js` opens it with the key from the Notion page titled **VisionBoard key** (first code block, `{"key":"<base64>"}`; found by title, or set `VISIONBOARD_PAGE`), or from `VISIONBOARD_KEY`. The page must be connected to the oggi integration (putting it under the Oggi row of Apps & AI Projects does that). Without a key the page says so and the rest of Oggi is unaffected. Served signed in by `GET /api/visionboard` and `GET /api/visionboard/img/:key`. To change the board, Claude rebuilds the bundle from its generator (kept in Eric's project files, not here) and commits a new `.enc`.
 
+### Sharing with a mentor (/VisionBoard/share, /v/<token>)
+
+Added 23 Dec 2026. **Share** in the VisionBoard header (signed in) turns a private link on or off, replaces it, and picks what it shows: **Hide names**, **Hide numbers**, **Hide the details**, a switch per goal, and switches for the words, check-ins, habits and 2026 review. `/VisionBoard/preview` shows the result. The link starts off, with names, numbers, the wealth goals and the 2026 review hidden; goals added later stay hidden until switched on.
+
+- `vbshare.js` builds the visitor's copy on the server, field by field from an allowlist, so hidden text and photos never reach the browser. Names are found by pattern (after "with", "meet", "Dr." and so on, plus companies) and Eric can add or remove any. Calendar dates, 2026/2027 and ordinals survive **Hide numbers**. The 2026 board picture only shows when nothing is hidden.
+- The settings and token are a `{"share":1,...}` code block on the VisionBoard key page. Comments are one code block each on its child page **VisionBoard comments**, which Oggi creates on the first comment.
+- Public routes: `GET /v/:token`, `GET /api/v/:token`, `GET /api/v/:token/img/:key`, `POST /api/v/:token/comment` (20 per ten minutes per connection). They answer 404 unless the link is on and the token is the live one, and give no access to the rest of Oggi.
+
 ## Run it locally
 
 ```
