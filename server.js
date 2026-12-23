@@ -48,7 +48,7 @@ app.disable("x-powered-by");
 const smallJson = express.json({ limit: "64kb" });
 const bigJson = express.json({ limit: "14mb" });
 const midJson = express.json({ limit: "1mb" });
-app.use((req, res, next) => (req.method === "POST" && req.path === "/api/medicare/content" ? bigJson
+app.use((req, res, next) => (req.method === "POST" && (req.path === "/api/medicare/content" || /^\/api\/visionboard\/goal\/[\w-]+\/photo$/.test(req.path)) ? bigJson
   : req.method === "POST" && req.path === "/api/italian/source" ? midJson : smallJson)(req, res, next));
 app.use((req, res, next) => {
   res.set("X-Robots-Tag", "noindex, nofollow");
@@ -1293,6 +1293,33 @@ app.get(["/VisionBoard", "/VisionBoard/", "/VisionBoard/:sub"], (req, res) => {
 app.get("/api/visionboard", requireAuth, wrap(async (req, res) => {
   res.set("Cache-Control", "no-store");
   res.json(await vboard.getData());
+}));
+const vbStr = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+app.put("/api/visionboard/goal/:id", requireAuth, wrap(async (req, res) => {
+  if (!/^(new|[\w-]{1,40})$/.test(req.params.id)) throw bad("id");
+  const b = req.body || {};
+  const title = vbStr(b.title, 80);
+  if (!title) throw bad("Give the card a title.");
+  const how = (Array.isArray(b.how) ? b.how : []).map((x) => vbStr(x, 200)).filter(Boolean).slice(0, 8);
+  const checks = (Array.isArray(b.checks) ? b.checks : []).map((c) => ({ t: vbStr(c && c.t, 120), d: String((c && c.d) || "") }))
+    .filter((c) => c.t && /^\d{4}-\d{2}-\d{2}$/.test(c.d) && !isNaN(Date.parse(c.d))).slice(0, 10)
+    .sort((x, y) => x.d.localeCompare(y.d));
+  const id = await vboard.saveGoal(req.params.id, { title, area: vbStr(b.area, 20), metric: vbStr(b.metric, 120), now: vbStr(b.now, 60), target: vbStr(b.target, 80), how, checks });
+  res.json({ id });
+}));
+app.delete("/api/visionboard/goal/:id", requireAuth, wrap(async (req, res) => {
+  if (!/^[\w-]{1,40}$/.test(req.params.id)) throw bad("id");
+  await vboard.deleteGoal(req.params.id);
+  res.json({ ok: true });
+}));
+app.post("/api/visionboard/goal/:id/photo", requireAuth, wrap(async (req, res) => {
+  if (!/^[\w-]{1,40}$/.test(req.params.id)) throw bad("id");
+  const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String((req.body || {}).image || ""));
+  if (!m) throw bad("image");
+  const buf = Buffer.from(m[2], "base64");
+  if (buf.length > 5 * 1024 * 1024) return res.status(413).json({ error: "That photo is too large. Try a smaller one." });
+  await vboard.setPhoto(req.params.id, buf, m[1]);
+  res.json({ ok: true });
 }));
 app.get("/api/visionboard/img/:k", requireAuth, wrap(async (req, res) => {
   if (!/^[\w-]{1,40}$/.test(req.params.k)) throw bad("image");

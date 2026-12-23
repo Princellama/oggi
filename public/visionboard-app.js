@@ -17,7 +17,7 @@
     setState(patch) {
       Object.assign(this.state, patch);
       if ("theme" in patch) LS("vb.theme", this.state.theme);
-      const keep = Object.assign({}, this.state); delete keep.sel; delete keep.theme; delete keep.poster; delete keep.png;
+      const keep = Object.assign({}, this.state); delete keep.sel; delete keep.theme; delete keep.poster; delete keep.png; delete keep.form; delete keep.del; delete keep.msg; delete keep.msgBad; delete keep.busy; delete keep.formErr;
       LS("vb.state." + page, { weekOf, s: keep });
       draw();
     }
@@ -103,7 +103,7 @@
   }
 
   function restoreNotes() {
-    root.querySelectorAll("textarea[id]").forEach((t) => { const v = LS("vb.note." + t.id); if (v && !t.value) t.value = v; });
+    root.querySelectorAll("textarea[id]:not([id^='vb-f-'])").forEach((t) => { const v = LS("vb.note." + t.id); if (v && !t.value) t.value = v; });
   }
 
   function fire(e, type) {
@@ -113,8 +113,9 @@
     if (typeof fn === "function") fn(e);
   }
   root.addEventListener("click", (e) => fire(e, "click"));
+  root.addEventListener("submit", (e) => fire(e, "submit"));
   root.addEventListener("input", (e) => {
-    if (e.target.matches("textarea[id]")) LS("vb.note." + e.target.id, e.target.value);
+    if (e.target.matches("textarea[id]:not([id^='vb-f-'])")) LS("vb.note." + e.target.id, e.target.value);
     fire(e, "change");
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && comp && comp.state.sel && page === "main") comp.setState({ sel: null }); });
@@ -141,21 +142,68 @@
     root.innerHTML = '<div style="max-width: 560px; margin: 80px auto; padding: 0 20px; font-family: system-ui, sans-serif; line-height: 1.5"><p style="font-size: 13px; letter-spacing: 0.2em; font-weight: 700">OGGI / VISIONBOARD</p><p>' + esc(msg) + '</p><p><a href="/">Back to Oggi</a></p></div>';
   }
 
-  fetch("/api/visionboard", { credentials: "same-origin" }).then(async (r) => {
+  // ---- editing helpers used by the board page ----
+  window.vbApi = async function (method, url, body) {
+    const r = await fetch(url, { method, credentials: "same-origin", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) { location.href = "/"; throw new Error("Signed out"); }
+    if (!r.ok) throw new Error(j.error || "That didn't save. Try again.");
+    return j;
+  };
+  // Shrink a picked photo on the phone (longest side 1200 px, JPEG) before it goes up.
+  function shrink(file) {
+    return new Promise((ok, no) => {
+      const url = URL.createObjectURL(file); const im = new Image();
+      im.onload = () => {
+        const s = Math.min(1, 1200 / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * s); c.height = Math.round(im.naturalHeight * s);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+        ok(c.toDataURL("image/jpeg", 0.85));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); no(new Error("That file isn't a photo Oggi can read.")); };
+      im.src = url;
+    });
+  }
+  window.vbPickPhoto = function (goalId) {
+    return new Promise((ok, no) => {
+      const inp = document.createElement("input"); inp.type = "file"; inp.accept = "image/*"; inp.style.display = "none";
+      inp.onchange = async () => {
+        const f = inp.files && inp.files[0]; inp.remove();
+        if (!f) return ok(false);
+        try {
+          comp.setState({ msg: "Saving the photo…", msgBad: false });
+          await window.vbApi("POST", "/api/visionboard/goal/" + encodeURIComponent(goalId) + "/photo", { image: await shrink(f) });
+          await window.vbRefresh({});
+          ok(true);
+        } catch (e) { no(e); }
+      };
+      document.body.appendChild(inp); inp.click();
+    });
+  };
+  window.vbRefresh = function (patch) { return boot(patch || {}); };
+
+  async function boot(patch) {
+    const r = await fetch("/api/visionboard", { credentials: "same-origin" });
     if (r.status === 401) { location.href = "/"; return; }
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return fail(j.error || "The vision board couldn't load just now.");
     const P = window.VB_PAGES[page];
     tree = parse(P.tpl ? WRAP(P.tpl) : "");
     const Component = P.make(j, DCLogic);
+    const prev = comp ? comp.state : null;
     comp = new Component({});
-    const saved = LS("vb.state." + page);
-    if (saved && saved.s) {
-      const s = Object.assign({}, saved.s);
-      if (saved.weekOf !== weekOf) delete s.week;
-      Object.assign(comp.state, s);
+    if (prev) Object.assign(comp.state, prev);
+    else {
+      const saved = LS("vb.state." + page);
+      if (saved && saved.s) {
+        const s = Object.assign({}, saved.s);
+        if (saved.weekOf !== weekOf) delete s.week;
+        Object.assign(comp.state, s);
+      }
+      comp.state.theme = LS("vb.theme") || comp.state.theme || "paper";
     }
-    comp.state.theme = LS("vb.theme") || comp.state.theme || "paper";
+    Object.assign(comp.state, patch);
     draw();
-  }).catch(() => fail("The vision board couldn't load just now. Check the connection and refresh."));
+  }
+  boot({}).catch(() => fail("The vision board couldn't load just now. Check the connection and refresh."));
 })();

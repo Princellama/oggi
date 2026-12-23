@@ -160,6 +160,8 @@ Eric's yearly vision board, added 23 Dec 2026 from the mockup he approved. Signe
 - **Habits & routines** (`/VisionBoard/habits`): eight habit principles (Atomic Habits, The Power of Habit), the habits by time of day and weekly or monthly, each with its cue, two-minute start, principle and the goals it builds, and a weekly tracker that flags two misses in a row.
 - **2026 review** (`/VisionBoard/2026`): hit, missed and carried, deleted, unexpected wins, the 2026 board image, and reflection boxes.
 
+**Edit board** on the Board lets Eric add a goal, edit one (title, area, metric, now, target, steps, check-ins as "Mar 31 what should be true"), delete one (tap twice) or change its photo (shrunk to 1200 px on the device). His edits never touch the bundle: they are a second JSON code block (`{"edits":1, deleted, changed, added, photos}`) on the VisionBoard key page, and each photo is an image block there, served through `/api/visionboard/img/n-<block id>`. `GET /api/visionboard` returns the bundle with the edits applied to every page. Routes: `PUT /api/visionboard/goal/:id` (`new` adds), `DELETE /api/visionboard/goal/:id`, `POST /api/visionboard/goal/:id/photo` (data URL).
+
 **Print or save** on the Board opens the whole year on one page (the North Star, the six areas as columns with every goal's photo, title, target and date, and the non-negotiables): **Print or save as PDF** prints it landscape on one sheet, **Save as PNG** downloads `VisionBoard-2027.png` (html2canvas from `public/vendor`).
 
 The theme, the tracker (reset each Monday) and the reflections are kept on the device.
