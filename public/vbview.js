@@ -25,7 +25,7 @@
     const draw = () => {
       const mine = comments.filter((c) => c.goal === goal);
       list.replaceChildren(...mine.map((c) => h("div", { class: "c" + (c.mine ? " eric" : "") }, h("div", { class: "who" }, h("b", {}, c.name), " · " + when(c.at)), h("p", {}, c.text))));
-      head.textContent = mine.length ? "Comments (" + mine.length + ")" : "Comment on this goal";
+      head.textContent = mine.length ? "Advice and comments (" + mine.length + ")" : "Share advice on this goal";
     };
     draw(); spots.push(draw);
     return { list, head, form: form(goal, title) };
@@ -48,7 +48,7 @@
         spots.forEach((f) => f());
       } catch (x) { err.textContent = x instanceof TypeError ? "No connection. Your comment is still here; try again." : x.message; }
       btn.disabled = false; btn.textContent = "Post comment";
-    } }, h("label", { class: "f" }, "Your name", name), h("label", { class: "f" }, title ? "Comment on “" + title + "”" : "Comment", text), err, h("div", { class: "row" }, btn, ok));
+    } }, h("label", { class: "f" }, "Your name", name), h("label", { class: "f" }, title ? "Your advice on “" + title + "”" : "Your note to Eric", text), err, h("div", { class: "row" }, btn, ok));
   }
 
   function goal(g) {
@@ -65,12 +65,38 @@
           h("details", {}, t.head, h("div", { class: "body" }, t.list, t.form)))));
   }
 
+  const HELP = [
+    ["Ask me about it.", "Pick a goal and ask how it's going when we talk."],
+    ["Hold me to the dates.", "Each goal has check-ins. When one passes, ask me where I landed."],
+    ["Tell me what worked for you.", "If you've done something like one of these, share what helped and what you'd skip."],
+    ["Make an introduction.", "If you know someone who's done one of these, connecting us means a lot."],
+    ["Be honest with me.", "If a goal looks too big, too small or not really me, say so."],
+    ["Leave a note.", "Use the box under any goal. I read every one."],
+  ];
+
+  // Section bar: photo chips for the areas, plain chips for the rest; follows you down the page.
+  function jump(secs) {
+    const links = secs.map(([n, s, o]) => h("a", { href: "#" + s.id, class: "chip" + (o && o.area ? " area" : ""), "data-for": s.id },
+      o && o.pic && h("img", { src: src(o.pic), alt: "" }), h("span", {}, n), o && o.count && h("small", {}, String(o.count))));
+    const nav = h("nav", { class: "jump", "aria-label": "Sections" }, h("div", { class: "track" }, links));
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (!e.isIntersecting) return; links.forEach((l) => { const on = l.dataset.for === e.target.id; l.classList.toggle("on", on); if (on) { l.setAttribute("aria-current", "true"); const tr = l.parentNode; tr.scrollTo({ left: l.offsetLeft - tr.clientWidth / 2 + l.clientWidth / 2, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }); } else l.removeAttribute("aria-current"); }); }), { rootMargin: "-40% 0px -55% 0px" });
+      setTimeout(() => secs.forEach(([, s]) => io.observe(s)), 0);
+    }
+    return nav;
+  }
+
   function draw(d) {
     comments = d.comments || [];
     const secs = [];
     const add = (id, title, ...kids) => secs.push([title, h("section", { id }, h("h2", {}, title), ...kids)]);
     const w = d.words;
-    d.areas.forEach((a, i) => add("a" + i, a.name, h("div", { class: "goals" }, a.goals.map(goal))));
+    d.areas.forEach((a, i) => {
+      const pic = (a.goals.find((g) => g.img) || {}).img;
+      secs.push([a.name, h("section", { id: "a" + i, class: "area" },
+        h("div", { class: "areahead" }, pic && h("img", { src: src(pic), alt: "" }), h("div", {}, h("h2", {}, a.name), h("p", { class: "muted small" }, a.goals.length + (a.goals.length === 1 ? " goal" : " goals")))),
+        h("div", { class: "goals" }, a.goals.map(goal))), { pic, count: a.goals.length, area: true }]);
+    });
     if (d.timeline) {
       const all = d.areas.flatMap((a) => a.goals.flatMap((g) => g.checks.map((c) => ({ d: c.d, t: c.t, g: g.title })))).sort((x, y) => x.d.localeCompare(y.d));
       const qs = ["January to March", "April to June", "July to September", "October to December"].map((n, q) => [n, all.filter((c) => Math.floor((Number(c.d.slice(5, 7)) - 1) / 3) === q)]).filter((x) => x[1].length);
@@ -83,14 +109,21 @@
     if (d.review) add("review", "Looking back at 2026", d.review.img && h("img", { class: "wide", src: src(d.review.img), alt: "Eric's 2026 vision board", loading: "lazy" }),
       h("div", { class: "cols" }, [["Hit", d.review.hit], ["Missed, carried into 2027", d.review.missed], ["Dropped", d.review.dropped], ["Unexpected wins", d.review.unexpected]].map(([n, l]) => h("div", {}, h("h3", {}, n), ul(l)))));
     const t = thread("", "");
-    secs.push(["Comments", h("section", { id: "comments" }, h("h2", {}, "Comments on the whole board"), h("p", { class: "muted" }, "Anyone Eric gives this link to can read the comments."), h("div", { class: "panel" }, t.list, t.form))]);
+    secs.push(["Notes to Eric", h("section", { id: "comments" }, h("h2", {}, "Notes to Eric"), h("p", { class: "muted" }, "Anything on the board as a whole. Anyone Eric gives this link to can read these notes."), h("div", { class: "panel" }, t.list, t.form))]);
     const hid = [d.hidden.names && "names", d.hidden.numbers && "numbers"].filter(Boolean).join(" and ");
     app.replaceChildren(...[
       d.preview && h("p", { class: "note" }, "Preview: this is what your mentor sees. ", h("a", { href: "/VisionBoard/share" }, "Back to sharing")),
-      h("section", { class: "hero" }, h("p", { class: "muted" }, "Eric's vision board"), h("h1", {}, "2027"),
+      h("section", { class: "hero" }, h("p", { class: "eyebrow" }, "Eric's Mentor Board"), h("h1", {}, "2027"),
         w && w.northStar && h("p", { class: "star" }, w.northStar),
-        hid && h("p", { class: "note small" }, "Eric has hidden some " + hid + ". They show as •••."),
-        h("nav", { class: "jump", "aria-label": "Sections" }, secs.map(([n, s]) => h("a", { href: "#" + s.id }, n)))),
+        hid && h("p", { class: "note small" }, "Eric has hidden some " + hid + ". They show as •••.")),
+      h("section", { class: "thanks", "aria-label": "A note from Eric" },
+        h("div", { class: "ty" }, h("h2", {}, "Thank you"),
+          h("p", {}, "Your time, your advice and your honest questions have helped me more than you know. You're on this board because you've already made a difference."),
+          h("p", {}, "This is where I'm headed in 2027, and I'd love your help getting there."),
+          h("p", { class: "sig" }, "Mahalo,", h("br"), "Eric")),
+        h("div", { class: "help" }, h("h2", {}, "How you can help"),
+          h("ol", {}, HELP.map(([b, t]) => h("li", {}, h("b", {}, b), " " + t))))),
+      jump(secs),
       ...(d.areas.length ? [] : [h("p", { class: "wait" }, "No goals are shared yet.")]),
       ...secs.map((s) => s[1])].filter(Boolean));
   }

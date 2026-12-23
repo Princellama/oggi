@@ -42,7 +42,7 @@
     const copy = h("button", { class: "main", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(s.link); say("Link copied."); } catch { say("Press and hold the link to copy it.", true); } } }, "Copy link");
     const canShare = typeof navigator.share === "function";
     app.replaceChildren(
-      h("header", {}, h("a", { href: "/VisionBoard" }, "← VisionBoard"), h("h1", {}, "Share with a mentor")),
+      h("header", {}, h("a", { href: "/VisionBoard" }, "← VisionBoard"), h("h1", {}, "Mentor Board"), h("p", { class: "muted" }, "Share your board with your mentors by private link, and read their advice.")),
       status,
       h("div", { class: "panel" },
         sw("on", "Private link", s.on ? "Anyone with the link can see the board and comment" : "Off: nobody can open the board", s.on, (v) => push({ on: v })),
