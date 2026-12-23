@@ -726,6 +726,8 @@ const nwId = (v) => { if (!/^(new|[\w-]{1,40})$/.test(String(v))) throw bad("id"
 const nwMoney = (v, what) => { const n = Number(String(v == null ? "" : v).replace(/[$,\s]/g, "")); if (!isFinite(n) || n < 0 || n > 1e10) throw bad(`Enter ${what} as a number.`); return Math.round(n * 100) / 100; };
 app.get("/networth", (req, res) => { if (!authed(req)) return res.redirect("/"); res.set("Cache-Control", "no-cache").set("X-Robots-Tag", "noindex"); res.sendFile(path.join(__dirname, "public", "networth.html")); });
 app.get("/api/networth", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await nworth.mine()); }));
+// What a mentor would see, for the signed-in preview of the mentor page (same answer as /api/v/:token/networth).
+app.get("/api/networth/mentor", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); const v = await nworth.mentor(); res.json(v.on ? v : { on: false, message: "Eric's net worth page is private right now. Contact Eric to request access." }); }));
 app.get("/api/networth/settings", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await nworth.settings()); }));
 app.put("/api/networth/account/:id", requireAuth, wrap(async (req, res) => {
   const b = req.body || {};

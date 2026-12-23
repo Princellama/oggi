@@ -50,7 +50,7 @@ Added 23 Dec 2026, separate from VisionBoard. **Net worth** in the bottom nav, a
 
 Saving an account writes this month's row in **Net Worth Snapshots**, which draws the line. Tables live under *Coin (Oggi)* in Notion: Net Worth Accounts, Money Flow, Net Worth Snapshots, Net Worth Goal (overrides `NOTION_NW_ACCOUNTS_DS`, `NOTION_NW_FLOW_DS`, `NOTION_NW_SNAPS_DS`, `NOTION_NW_GOAL_DS`). No figures ever go in this repo; demo data is in `networth-demo.js`.
 
-**Mentor copy.** `GET /api/v/<token>/networth` answers only to the live VisionBoard mentor link. With Mentor view off it returns `{ on: false, message }`; with it on, a view-only build (`networth-build.js`, mentor = true): accounts grouped by type, every card summed into one "Credit cards" line, no account or card names, limits, notes, Covey or Coin links. `public/networth-view.js` (`NetWorthView.render(el, data)`) and `public/networth.css` draw it on any page; with `{ on: false }` it shows the request-access line.
+**Mentor copy.** `GET /api/v/<token>/networth` answers only to the live VisionBoard mentor link. With Mentor view off it returns `{ on: false, message }`; with it on, a view-only build (`networth-build.js`, mentor = true): accounts grouped by type, every card summed into one "Credit cards" line, no account or card names, limits, notes, Covey or Coin links. `public/networth-view.js` (`NetWorthView.render(el, data)`) and `public/networth.css` draw it on any page; with `{ on: false }` it shows the request-access line. The signed-in preview of the mentor page reads the same answer from `GET /api/networth/mentor`.
 
 ## Libri (/libri)
 
