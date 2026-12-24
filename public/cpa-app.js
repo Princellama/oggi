@@ -216,6 +216,87 @@
     setTimeout(() => { window.print(); setTimeout(() => { if (!window.matchMedia("print").matches) done(); }, 1500); }, 50);
   }
 
+  // ---------- agenda as a PDF file ----------
+  // A real file download (no print sheet): title, client, when and the agenda checklist, with a link to the full agenda doc.
+  // No notes, figures or follow-ups, so it can be handed to the client. jsPDF (MIT) is vendored and loaded on first use.
+  let jspdfLoad = null;
+  function loadJsPDF() {
+    if (window.jspdf && window.jspdf.jsPDF) return Promise.resolve(window.jspdf);
+    if (!jspdfLoad) {
+      jspdfLoad = new Promise((resolve, reject) => {
+        const s = document.createElement("script");
+        s.src = "/vendor/jspdf.umd.min.js";
+        s.onload = () => (window.jspdf && window.jspdf.jsPDF ? resolve(window.jspdf) : reject(new Error("The PDF maker didn't load.")));
+        s.onerror = () => { jspdfLoad = null; reject(new Error("Couldn't load the PDF maker. Check the connection and try again.")); };
+        document.head.appendChild(s);
+      });
+    }
+    return jspdfLoad;
+  }
+  // The built-in PDF fonts only cover Latin-1, so curly quotes and dashes become plain ones and anything else is dropped.
+  const pdfText = (s) => String(s == null ? "" : s)
+    .replace(/[\u2018\u2019\u02BB]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014\u2212]/g, "-")
+    .replace(/\u2026/g, "...").replace(/[\u2022\u25CF]/g, "\u00B7").replace(/[^\x09\x0A\x20-\x7E\u00A0-\u00FF]/g, "").trim();
+  function linkLabel(url) {
+    if (/zoom\.us|meet\.google|teams\.microsoft|webex/i.test(url || "")) return "Join";
+    if (/claude\.ai\/artifact|docs\.google\.com\/document/i.test(url || "")) return "Agenda doc";
+    return "Open link";
+  }
+  async function downloadAgenda(m, btn) {
+    const c = clientOf(m.client);
+    const ag = agendaOf(m);
+    const label = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "Making the PDF…"; }
+    try {
+      const { jsPDF } = await loadJsPDF();
+      const doc = new jsPDF({ unit: "pt", format: "letter" });
+      const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 56, CW = W - 2 * M;
+      let y = M;
+      const ink = [29, 29, 27], soft = [85, 85, 79], faint = [140, 140, 134];
+      const room = (h) => { if (y + h > H - M - 18) { doc.addPage(); y = M; } };
+      const write = (s, size, style, color, indent, after) => {
+        doc.setFont("helvetica", style); doc.setFontSize(size); doc.setTextColor(color[0], color[1], color[2]);
+        const lines = doc.splitTextToSize(pdfText(s), CW - (indent || 0));
+        const lh = size * 1.32;
+        lines.forEach((l) => { room(lh); doc.text(l, M + (indent || 0), y + size * 0.82); y += lh; });
+        y += after || 0;
+      };
+      write("MEETING AGENDA", 8.5, "bold", faint, 0, 4);
+      write(m.title || "Meeting", 19, "bold", ink, 0, 4);
+      write([c ? c.name : "", c && c.owner && (!c.name || c.name.indexOf(c.owner) < 0) ? c.owner : "", fmtWhen(m.when), m.type].filter(Boolean).join("  \u00B7  "), 10, "normal", soft, 0, 8);
+      doc.setDrawColor(ink[0], ink[1], ink[2]); doc.setLineWidth(1.2); doc.line(M, y, W - M, y); y += 18;
+      write("AGENDA", 9, "bold", soft, 0, 6);
+      if (!ag.length) write("No agenda lines yet.", 11, "italic", soft, 0, 0);
+      ag.forEach((x, i) => {
+        doc.setFont("helvetica", "normal"); doc.setFontSize(11.5);
+        const lines = doc.splitTextToSize(pdfText(x.t), CW - 26);
+        room(lines.length * 11.5 * 1.32 + 8);
+        const top = y;
+        doc.setDrawColor(soft[0], soft[1], soft[2]); doc.setLineWidth(0.9); doc.rect(M, top + 1.5, 10, 10);
+        if (x.done) { doc.setLineWidth(1.4); doc.setDrawColor(ink[0], ink[1], ink[2]); doc.line(M + 2, top + 6.8, M + 4.4, top + 9.4); doc.line(M + 4.4, top + 9.4, M + 8.6, top + 3.4); }
+        doc.setTextColor(x.done ? soft[0] : ink[0], x.done ? soft[1] : ink[1], x.done ? soft[2] : ink[2]);
+        lines.forEach((l, j) => { doc.text(l, M + 22, top + 9.6 + j * 11.5 * 1.32); });
+        y = top + lines.length * 11.5 * 1.32 + 7;
+      });
+      if (m.link && /^https:\/\//.test(m.link) && linkLabel(m.link) !== "Join") {
+        y += 10; room(30);
+        write("Full agenda and figures", 9, "bold", soft, 0, 2);
+        doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(40, 90, 160);
+        doc.textWithLink(pdfText(m.link), M, y + 8.2, { url: m.link }); y += 16;
+      }
+      const made = new Date().toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+      const pages = doc.getNumberOfPages();
+      for (let p = 1; p <= pages; p++) {
+        doc.setPage(p); doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.setTextColor(faint[0], faint[1], faint[2]);
+        doc.text(pdfText("Eric Barayuga, CPA  \u00B7  Made " + made), M, H - M + 14);
+        if (pages > 1) doc.text("Page " + p + " of " + pages, W - M, H - M + 14, { align: "right" });
+      }
+      const day = dayOf(m.when);
+      doc.save(("Agenda - " + (m.title || "Meeting") + (day ? " " + day : "")).replace(/\s*:\s*/g, " - ").replace(/[\/\\*?"<>|]+/g, "-").slice(0, 120) + ".pdf");
+    } catch (err) { alert(err.message || "Couldn't make the PDF."); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = label; } }
+  }
+
   function agendaOf(m) { return m.agenda && m.agenda.length ? m.agenda : TEMPLATES[m.type] ? TEMPLATES[m.type].map((t) => ({ t, done: false })) : []; }
 
   function meetingCard(m, isNext) {
@@ -232,7 +313,8 @@
     const body = '<div class="mt-body"><div>' +
       '<div class="steps" role="group" aria-label="Status">' + STEPS.map((s) => '<button type="button" data-status="' + esc(s) + '" aria-pressed="' + (m.status === s) + '">' + esc(s) + "</button>").join("") + "</div>" +
       '<div class="actions">' +
-        (m.link ? '<a class="btn primary" href="' + esc(m.link) + '" target="_blank" rel="noopener">Join</a>' : "") +
+        (m.link ? '<a class="btn primary" href="' + esc(m.link) + '" target="_blank" rel="noopener">' + linkLabel(m.link) + '</a>' : "") +
+        '<button type="button" class="btn" data-agendapdf>⬇ Agenda PDF</button>' +
         '<a class="btn" href="' + esc(claude(prepPrompt(m, c))) + '" target="_blank" rel="noopener">Prep with Claude</a>' +
         '<a class="btn" href="' + esc(claude(filePrompt(m, c))) + '" target="_blank" rel="noopener">File with Claude</a>' +
         (m.brief ? '<a class="btn" href="' + esc(m.brief) + '" target="_blank" rel="noopener">Talking points</a>' : "") +
@@ -381,7 +463,8 @@
         '<button class="btn" data-open="' + esc(m.id) + '">Close</button></div>' +
       (planOk && p.purpose ? '<p class="cs-purpose">' + esc(p.purpose) + "</p>" : "") +
       '<div class="steps" role="group" aria-label="Status">' + STEPS.map((s2) => '<button type="button" data-status="' + esc(s2) + '" aria-pressed="' + (m.status === s2) + '">' + esc(s2) + "</button>").join("") + "</div>" +
-      '<div class="actions">' + (m.link ? '<a class="btn primary" href="' + esc(m.link) + '" target="_blank" rel="noopener">Join</a>' : "") +
+      '<div class="actions">' + (m.link ? '<a class="btn primary" href="' + esc(m.link) + '" target="_blank" rel="noopener">' + linkLabel(m.link) + '</a>' : "") +
+        '<button type="button" class="btn" data-agendapdf>⬇ Agenda PDF</button>' +
         '<button type="button" class="btn primary" data-takeaways>⬇ Download takeaways PDF</button>' +
         '<button type="button" class="btn" data-print>⬇ Meeting notes PDF</button>' +
         '<a class="btn" href="' + esc(claude(voicePrompt(m, c))) + '" target="_blank" rel="noopener">🎙 Retrieve Voice Notes</a>' +
@@ -545,7 +628,8 @@
       '<p class="rm-big">' + esc(m.title) + '</p><p class="mt-sub" style="margin:0 0 10px">' + esc(fmtWhen(m.when)) + "</p>" +
       '<div class="steps" role="group" aria-label="Status">' + STEPS.map((s) => '<button type="button" data-status="' + esc(s) + '" aria-pressed="' + (m.status === s) + '">' + esc(s) + "</button>").join("") + "</div>" +
       '<div class="actions">' +
-        (m.link ? '<a class="btn primary" href="' + esc(m.link) + '" target="_blank" rel="noopener">Join</a>' : "") +
+        (m.link ? '<a class="btn primary" href="' + esc(m.link) + '" target="_blank" rel="noopener">' + linkLabel(m.link) + '</a>' : "") +
+        '<button type="button" class="btn" data-agendapdf>⬇ Agenda PDF</button>' +
         '<button type="button" class="btn" data-print>⎙ Print to PDF</button>' +
         '<a class="btn priv" href="' + esc(claude(prepPrompt(m, c))) + '" target="_blank" rel="noopener">Prep with Claude</a>' +
         '<a class="btn priv" href="' + esc(claude(voicePrompt(m, c))) + '" target="_blank" rel="noopener">🎙 Voice notes</a>' +
@@ -822,6 +906,7 @@
     const card = t.closest("[data-mid]");
     if (card) {
       const m = data.meetings.find((x) => x.id === card.dataset.mid); if (!m) return;
+      if (t.closest("[data-agendapdf]")) { downloadAgenda(m, t.closest("[data-agendapdf]")); return; }
       if (t.closest("[data-print]")) { printMeeting(m); return; }
       if (t.closest("[data-takeaways]")) { printTakeaways(m); return; }
       const pick = t.closest("[data-pick]");
