@@ -1,0 +1,11 @@
+/* Oggi · /VisionBoard/networth: VisionBoard's header and paper look around the Net Worth page. */
+body.vbnw { background: #EDE6DD; --wash: #F6F1EA; --bg: #FFFFFF; }
+.vbnw-head { display: flex; flex-direction: column; gap: 10px; padding: calc(20px + env(safe-area-inset-top, 0px)) 0 6px; border-bottom: 1px solid rgba(31,42,68,.18); color: #1F2A44; font-family: 'Josefin Sans', system-ui, sans-serif; }
+.vbnw-brand { display: flex; align-items: baseline; gap: 10px; font-size: 15px; }
+.vbnw-brand b { letter-spacing: .14em; }
+.vbnw-brand span { color: #5A6172; }
+.vbnw-pages { display: flex; flex-wrap: wrap; gap: 4px 22px; font-size: 16px; }
+.vbnw-pages a { text-decoration: none; color: #5A6172; padding: 10px 2px; border-bottom: 3px solid transparent; }
+.vbnw-pages a:hover { color: #1F2A44; }
+.vbnw-pages a[aria-current="page"] { color: #1F2A44; font-weight: 700; border-bottom-color: #B42D26; }
+.vbnw .nwp-top { background: rgba(237,230,221,.94); }

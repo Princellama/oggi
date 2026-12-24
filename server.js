@@ -1334,6 +1334,12 @@ app.get(["/VisionBoard/share", "/VisionBoard/preview"], (req, res) => {
   res.set("Cache-Control", "no-store");
   res.sendFile(path.join(__dirname, "public", req.path.endsWith("/share") ? "vbshare.html" : "vbview.html"));
 });
+// Net worth inside VisionBoard: the Net Worth page's own scripts under VisionBoard's header.
+app.get(["/VisionBoard/networth", "/VisionBoard/networth/"], (req, res) => {
+  if (!authed(req)) return res.redirect("/");
+  res.set("Cache-Control", "no-cache").set("X-Robots-Tag", "noindex");
+  res.sendFile(path.join(__dirname, "public", "vbnetworth.html"));
+});
 app.get(["/VisionBoard", "/VisionBoard/", "/VisionBoard/:sub"], (req, res) => {
   if (!authed(req)) return res.redirect("/");
   res.set("Cache-Control", "no-cache").set("X-Robots-Tag", "noindex");
