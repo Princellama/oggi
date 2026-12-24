@@ -74,6 +74,30 @@
     ["Leave a note.", "Use the box under any goal. I read every one."],
   ];
 
+  // The thank-you and "How you can help" open in full the first time; after that (or after "Got it")
+  // they fold into one button under the North Star.
+  const SEEN = "vb.helpSeen";
+  const seen = () => { try { return localStorage.getItem(SEEN) === "1"; } catch { return false; } };
+  const markSeen = () => { try { localStorage.setItem(SEEN, "1"); } catch { /* private mode */ } };
+  function thanks() {
+    let open = !seen();
+    markSeen();
+    const wrap = h("section", { class: "thanks-wrap", "aria-label": "A note from Eric" });
+    const draw = () => {
+      if (!open) return wrap.replaceChildren(h("div", { class: "help-pill" }, h("button", { type: "button", class: "pill", "aria-expanded": "false", onclick: () => { open = true; draw(); } }, "♥ Thank you · How you can help")));
+      wrap.replaceChildren(h("div", { class: "thanks" },
+        h("div", { class: "ty" }, h("h2", {}, "Thank you"),
+          h("p", {}, "Your time, your advice and your honest questions have helped me more than you know. You're on this board because you've already made a difference."),
+          h("p", {}, "This is where I'm headed in 2027, and I'd love your help getting there."),
+          h("p", { class: "sig" }, "Mahalo,", h("br"), "Eric")),
+        h("div", { class: "help" }, h("h2", {}, "How you can help"),
+          h("ol", {}, HELP.map(([b, t]) => h("li", {}, h("b", {}, b), " " + t))))),
+        h("div", { class: "help-pill" }, h("button", { type: "button", class: "main", "aria-expanded": "true", onclick: () => { open = false; draw(); wrap.scrollIntoView({ block: "nearest" }); } }, "Got it, fold this away")));
+    };
+    draw();
+    return wrap;
+  }
+
   // Section bar: photo chips for the areas, plain chips for the rest; follows you down the page.
   function jump(secs) {
     const links = secs.map(([n, s, o]) => h("a", { href: "#" + s.id, class: "chip" + (o && o.area ? " area" : ""), "data-for": s.id },
@@ -126,13 +150,7 @@
       h("section", { class: "hero" }, h("p", { class: "eyebrow" }, "Eric's Mentor Board"), h("h1", {}, "2027"),
         w && w.northStar && h("p", { class: "star" }, w.northStar),
         hid && h("p", { class: "note small" }, "Eric has hidden some " + hid + ". They show as •••.")),
-      h("section", { class: "thanks", "aria-label": "A note from Eric" },
-        h("div", { class: "ty" }, h("h2", {}, "Thank you"),
-          h("p", {}, "Your time, your advice and your honest questions have helped me more than you know. You're on this board because you've already made a difference."),
-          h("p", {}, "This is where I'm headed in 2027, and I'd love your help getting there."),
-          h("p", { class: "sig" }, "Mahalo,", h("br"), "Eric")),
-        h("div", { class: "help" }, h("h2", {}, "How you can help"),
-          h("ol", {}, HELP.map(([b, t]) => h("li", {}, h("b", {}, b), " " + t))))),
+      thanks(),
       jump(secs),
       ...(d.areas.length ? [] : [h("p", { class: "wait" }, "No goals are shared yet.")]),
       ...secs.map((s) => s[1])].filter(Boolean));

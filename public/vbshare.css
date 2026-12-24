@@ -50,6 +50,10 @@ section{scroll-margin-top:84px}
 .areahead img{width:64px;height:64px;border-radius:50%;object-fit:cover;box-shadow:0 3px 10px rgba(0,0,0,.2)}
 .areahead h2{font-size:34px}
 /* thank you and how to help */
+.thanks-wrap{display:flex;flex-direction:column;gap:14px}
+.help-pill{display:flex;justify-content:center}
+.help-pill .pill{border-color:var(--green);color:var(--green);background:var(--card);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.help-pill .pill:hover{background:var(--green);color:var(--card)}
 .thanks{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
 .thanks>div{background:var(--card);padding:26px 28px;display:flex;flex-direction:column;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,.1)}
 .thanks .ty{border-top:5px solid var(--accent)}
