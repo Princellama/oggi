@@ -63,7 +63,7 @@
           return h("div", { class: "panel" }, h("div", { class: "row" }, h("h3", {}, a.name), h("span", { class: "muted small" }, on + " of " + ids.length + " shown"), ids.length > 0 && h("button", { class: "plain", type: "button", onclick: () => push({ shown: on === ids.length ? s.shown.filter((x) => !ids.includes(x)) : Array.from(new Set(s.shown.concat(ids))) }) }, on === ids.length ? "Hide all" : "Show all")),
             h("div", {}, a.goals.map((g) => sw("g-" + g.id, g.title, "", s.shown.includes(g.id), (v) => push({ shown: flip(s.shown, g.id, v) }))))); })),
       h("section", {}, h("h2", {}, "Other parts to show"), h("div", { class: "panel" },
-        [["words", "North Star and words to live by", ""], ["timeline", "Check-ins through the year", s.info ? "Hidden while details are hidden" : ""], ["habits", "Habits and routines", "Habits for hidden goals stay hidden"], ["review", "2026 review", "Can mention goals you've hidden above"]]
+        [["words", "North Star and words to live by", ""], ["timeline", "Check-ins through the year", s.info ? "Hidden while details are hidden" : ""], ["habits", "Habits and routines", "Habits for hidden goals stay hidden"], ["review", "2026 review", "Can mention goals you've hidden above"], ["actions", "Actions log", "Habits and wins you log; Oggi tasks only when you show them"]]
           .map(([id, n, note]) => sw("s-" + id, n, note, s.sections.includes(id), (v) => push({ sections: flip(s.sections, id, v) }))))),
       h("section", { id: "comments" }, h("h2", {}, "Comments"), talk()));
     for (const [id, v] of Object.entries(drafts)) { const t = document.getElementById(id); if (t && v) t.value = v; }

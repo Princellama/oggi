@@ -27,6 +27,7 @@ const coinstore = DEMO ? require("./coin-demo") : require("./coin");
 const nworth = DEMO ? require("./networth-demo") : require("./networth");
 const techstack = DEMO ? require("./techstack-demo") : require("./techstack");
 const vboard = require("./visionboard");
+const vacts = require("./vbactions");
 const vshare = require("./vbshare");
 
 const PORT = process.env.PORT || 8080;
@@ -242,6 +243,8 @@ app.patch("/api/item/:id", requireAuth, wrap(async (req, res) => {
   }
   for (const k of ["novaStart", "novaCooled"]) if (k in fields && fields[k] !== null && (typeof fields[k] !== "string" || isNaN(Date.parse(fields[k])))) return res.status(400).json({ error: k });
   const item = await store.updateItem(req.params.id, fields);
+  // A done item that matches a vision board goal goes in the Actions log (hidden from mentors until Eric shows it).
+  if (fields.status === "Closed" || (fields.status === "Open" && "status" in req.body)) vacts.fromOggi(item, fields.status === "Closed").catch((e) => console.error("vb action", e.message));
 
   // Change log line, written in Eric's own terms so it can ride into a Claude prompt.
   const dayId = req.body.dayId;
@@ -1438,6 +1441,38 @@ app.get("/api/v/:token/networth", vWrap(async (req, res) => {
   res.set("Cache-Control", "no-store");
   const v = await nworth.mentor();
   res.json(v.on ? v : { on: false, message: "Eric's net worth page is private right now. Contact Eric to request access." });
+}));
+
+// ---------- VisionBoard Actions log (vbactions.js) ----------
+const vaId = (v) => { const id = String(v || ""); if (!/^[\w-]{1,80}$/.test(id)) throw bad("id"); return id; };
+app.get("/api/visionboard/actions", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await vacts.mine()); }));
+app.post("/api/visionboard/actions", requireAuth, wrap(async (req, res) => {
+  const did = vbStr(req.body.did, 200); if (!did) throw bad("Write what you did.");
+  res.json({ id: await vacts.win({ did, goal: vbGoal(req.body.goal) }) });
+}));
+app.put("/api/visionboard/actions/habit", requireAuth, wrap(async (req, res) => {
+  const habit = vaId(req.body.habit); const date = String(req.body.date || "");
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(Date.parse(date))) throw bad("date");
+  await vacts.habit(habit, date, !!req.body.done); res.json({ ok: true });
+}));
+app.patch("/api/visionboard/actions/:id", requireAuth, wrap(async (req, res) => { await vacts.setMentor(vaId(req.params.id), !!req.body.mentor); res.json({ ok: true }); }));
+app.delete("/api/visionboard/actions/:id", requireAuth, wrap(async (req, res) => { await vacts.remove(vaId(req.params.id)); res.json({ ok: true }); }));
+app.post("/api/visionboard/actions/:id/react", requireAuth, wrap(async (req, res) => { await vacts.react(vaId(req.params.id), String(req.body.emoji || ""), "Eric"); res.json({ ok: true }); }));
+app.post("/api/visionboard/actions/:id/comment", requireAuth, wrap(async (req, res) => { await vacts.comment(vaId(req.params.id), { by: "eric", name: "Eric", text: vbText(req.body.text) }); res.json({ ok: true }); }));
+app.delete("/api/visionboard/actions/:id/comment/:cid", requireAuth, wrap(async (req, res) => { await vacts.uncomment(vaId(req.params.id), vaId(req.params.cid)); res.json({ ok: true }); }));
+app.get("/api/visionboard/share/preview/actions", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await vshare.previewActions()); }));
+app.get("/api/v/:token/actions", vWrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await vshare.publicActions(vToken(req), vbStr(req.query.name, 60))); }));
+app.post("/api/v/:token/actions/:id/react", vWrap(async (req, res) => {
+  const t = vToken(req);
+  if (!vLimit(req.ip || "?")) return res.status(429).json({ error: "That's a lot at once. Try again in ten minutes." });
+  const name = vbStr(req.body.name, 60); if (!name) throw bad("Add your name.");
+  res.json(await vshare.publicReact(t, vaId(req.params.id), String(req.body.emoji || ""), name));
+}));
+app.post("/api/v/:token/actions/:id/comment", vWrap(async (req, res) => {
+  const t = vToken(req);
+  if (!vLimit(req.ip || "?")) return res.status(429).json({ error: "That's a lot of comments at once. Try again in ten minutes." });
+  const name = vbStr(req.body.name, 60); if (!name) throw bad("Add your name.");
+  res.json(await vshare.publicActionComment(t, vaId(req.params.id), name, vbText(req.body.text)));
 }));
 
 // ---------- static ----------

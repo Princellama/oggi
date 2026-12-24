@@ -10,7 +10,8 @@
   const LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || "null"); localStorage.setItem(k, JSON.stringify(v)); } catch { return null; } };
 
   // Monday of this week, so the tracker starts fresh each week.
-  const weekOf = (() => { const d = new Date(); const day = (d.getDay() + 6) % 7; d.setDate(d.getDate() - day); return d.toISOString().slice(0, 10); })();
+  const ymd = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const weekOf = (() => { const d = new Date(); d.setDate(d.getDate() - (d.getDay() + 6) % 7); return ymd(d); })();
 
   class DCLogic {
     constructor() { this.state = {}; }
@@ -84,6 +85,7 @@
         if (at.name === "value" && "value" in x && x.type === "range") x.value = at.value;
       }
       if (x.nodeName === "TEXTAREA") continue; // what Eric typed stays
+      if (x.hasAttribute("data-vb-keep")) continue; // drawn by another script (the Actions log)
       patch(x, y);
     }
     while (a.length > b.length) from.removeChild(from.lastChild);
@@ -102,7 +104,15 @@
     const tmp = document.createElement("div"); tmp.innerHTML = html;
     if (first) { root.innerHTML = ""; while (tmp.firstChild) root.appendChild(tmp.firstChild); first = false; restoreNotes(); }
     else patch(root, tmp);
+    const box = document.getElementById("vb-actions");
+    if (box && window.VBActions && box !== mounted) { mounted = box; window.VBActions.mount(box, { mode: "eric" }); }
   }
+  let mounted = null;
+  // A habit ticked on the tracker goes in the Actions log for that day (unticked comes out).
+  window.vbHabitDone = function (habit, dayIndex, done) {
+    const p = weekOf.split("-").map(Number); const d = new Date(p[0], p[1] - 1, p[2] + dayIndex);
+    window.vbApi("PUT", "/api/visionboard/actions/habit", { habit, date: ymd(d), done }).catch(() => {});
+  };
 
   function restoreNotes() {
     root.querySelectorAll("textarea[id]:not([id^='vb-f-'])").forEach((t) => { const v = LS("vb.note." + t.id); if (v && !t.value) t.value = v; });

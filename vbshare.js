@@ -4,8 +4,9 @@
 // Nothing hidden ever leaves the server: view() builds what the visitor gets field by field, from an allowlist.
 const crypto = require("crypto");
 const vb = require("./visionboard");
+const acts = require("./vbactions");
 
-const SECTIONS = ["words", "timeline", "habits", "review"];
+const SECTIONS = ["words", "timeline", "habits", "review", "actions"];
 const fail = (status, msg) => Object.assign(new Error(msg), { status });
 const plain = (b) => ((b.code && b.code.rich_text) || []).map((t) => t.plain_text).join("");
 const chunks = (txt) => { const rt = []; for (let i = 0; i < txt.length; i += 1900) rt.push({ type: "text", text: { content: txt.slice(i, i + 1900) } }); return rt; };
@@ -202,6 +203,33 @@ async function publicComment(token, f) {
   return forVisitor(await comments(), v.byId);
 }
 
+// The Actions log for a mentor: only when Eric shows it, only for goals he shares, through the same hider.
+async function openActions(token, guest) {
+  const share = (await read()).share;
+  if (!share || !share.on || !share.token || !sameToken(token, share.token)) throw fail(404, "This link isn't active. Ask Eric for a new one.");
+  const d = await board(); const s = Object.assign(defaults(d), share);
+  if (!s.sections.includes("actions")) return { on: false };
+  return Object.assign({ on: true }, await acts.forMentor(new Set(s.shown), hider(d, s), guest));
+}
+async function publicActions(token, guest) { const v = await openActions(token, guest); delete v.allow; return v; }
+async function previewActions() {
+  const d = await board(); const s = await settings(d);
+  if (!s.sections.includes("actions")) return { on: false };
+  const v = Object.assign({ on: true, preview: true }, await acts.forMentor(new Set(s.shown), hider(d, s), "")); delete v.allow; return v;
+}
+async function publicReact(token, id, emoji, name) {
+  const v = await openActions(token, name);
+  if (!v.on) throw fail(404, "The Actions log isn't shared.");
+  await acts.react(id, emoji, name, v.allow);
+  return publicActions(token, name);
+}
+async function publicActionComment(token, id, name, text) {
+  const v = await openActions(token, name);
+  if (!v.on) throw fail(404, "The Actions log isn't shared.");
+  await acts.comment(id, { by: "guest", name, text }, v.allow);
+  return publicActions(token, name);
+}
+
 // ---------- Eric's side ----------
 async function mine() {
   const d = await board(); const s = await settings(d);
@@ -215,4 +243,4 @@ async function preview() { const d = await board(); const v = view(d, await sett
 async function unseen() { const s = (await read()).share; return (await comments()).filter((c) => c.by !== "eric" && (!s || !s.seen || c.at > s.seen)).length; }
 const markSeen = () => queued(async () => { const d = await board(); const s = await settings(d, true); s.seen = new Date().toISOString(); await write(s); });
 
-module.exports = { mine, save, preview, unseen, markSeen, addComment, removeComment, publicView, publicImage, publicComment, view, findNames, defaults };
+module.exports = { publicActions, previewActions, publicReact, publicActionComment, mine, save, preview, unseen, markSeen, addComment, removeComment, publicView, publicImage, publicComment, view, findNames, defaults };

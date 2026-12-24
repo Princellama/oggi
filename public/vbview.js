@@ -97,6 +97,8 @@
         h("div", { class: "areahead" }, pic && h("img", { src: src(pic), alt: "" }), h("div", {}, h("h2", {}, a.name), h("p", { class: "muted small" }, a.goals.length + (a.goals.length === 1 ? " goal" : " goals")))),
         h("div", { class: "goals" }, a.goals.map(goal))), { pic, count: a.goals.length, area: true }]);
     });
+    // Actions log: only when Eric shares it (d.actionsOn comes from the log's own answer).
+    if (d.actionsOn) { const box = h("div", {}); add("actions", "Actions log", h("p", { class: "muted" }, "Every step Eric takes toward the board. Cheer him on with a reaction or a comment."), box); setTimeout(() => window.VBActions && window.VBActions.mount(box, { mode: base ? "mentor" : "preview", base }), 0); }
     // Net worth: Eric's view-only copy when he has it switched on, otherwise a line to ask him for it.
     const nwBox = h("div", {}, h("p", { class: "muted" }, "Loading…"));
     add("networth", "Net worth", nwBox);
@@ -137,6 +139,10 @@
   }
 
   fetch(base || "/api/visionboard/share/preview", { credentials: base ? "omit" : "same-origin", cache: "no-store" })
-    .then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error === "signin" ? "Sign in to Oggi first." : j.error || "The board can't load just now."); draw(j); })
+    .then(async (r) => {
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error === "signin" ? "Sign in to Oggi first." : j.error || "The board can't load just now.");
+      const a = await fetch(base ? base + "/actions" : "/api/visionboard/share/preview/actions", { credentials: base ? "omit" : "same-origin", cache: "no-store" }).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      j.actionsOn = !!(a && a.on); draw(j);
+    })
     .catch((e) => app.replaceChildren(h("p", { class: "wait", role: "alert" }, e instanceof TypeError ? "The board can't load. Check your connection and refresh." : e.message)));
 })();
