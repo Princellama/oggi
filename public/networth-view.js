@@ -91,12 +91,13 @@
     // months
     const mx = Math.max(1, ...d.months.map((m) => Math.max(m.in || 0, m.out || 0)));
     const anyMonths = d.months.some((m) => m.in != null || m.out != null);
-    sec.append(h("div", { class: "nw-legend" }, h("span", {}, h("i", { style: "background:var(--nw-green)" }), "Money in"), h("span", {}, h("i", { style: "background:var(--nw-red)" }), "Money out")),
+    sec.append(h("h3", { class: "nw-h3", text: "Month to month" }));
+    if (anyMonths) sec.append(h("div", { class: "nw-legend" }, h("span", {}, h("i", { style: "background:var(--nw-green)" }), "Money in"), h("span", {}, h("i", { style: "background:var(--nw-red)" }), "Money out")),
       h("div", { class: "nw-months", role: "img", "aria-label": "Money in and out for the last 12 months" },
         d.months.map((m) => h("div", { class: "nw-m", title: `${mLabel(m.month)}: in ${m.in != null ? usd(m.in) : "—"}, out ${m.out != null ? usd(m.out) : "—"}` },
           h("div", { class: "nw-pair" }, h("i", { class: "in" + (m.in == null ? " none" : ""), style: `height:${((m.in || 0) / mx) * 100}%` }), h("i", { class: "out" + (m.out == null ? " none" : ""), style: `height:${((m.out || 0) / mx) * 100}%` })),
           h("small", { text: m.label })))));
-    if (!anyMonths) sec.append(h("p", { class: "nw-note", text: d.mentor ? "Monthly figures aren't logged yet." : "No months logged yet. Add money in and out by month under Edit; Coin's card spending will fill the out side as it starts keeping months." }));
+    else sec.append(h("div", { class: "nw-off" }, h("p", { text: d.mentor ? "Monthly figures aren't logged yet." : "No months logged yet. Add money in and out by month under Edit, and the bars fill in here. Coin's card spending fills the out side once Coin keeps it by month." })));
     // sankey
     sec.append(h("h3", { class: "nw-h3", text: `Where the ${d.year} money went` }));
     const box = h("div", { class: "nw-flow" }), svg = s("svg", { role: "img", "aria-label": `Where ${d.year} money came from and where it went` });
