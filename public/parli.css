@@ -56,3 +56,9 @@
 .media figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13.5px; color: var(--soft); }
 .pa .tabs + .media { margin-top: 0; }
 .below { margin-top: 22px; }
+.holes { margin: 40px 0 0; border-top: 1px solid var(--hair); padding-top: 24px; }
+.holes h2 { font: 600 22px/1.25 var(--serif); color: var(--ink); margin: 0 0 4px; }
+.holes article { padding: 16px 0; } .holes article + article { border-top: 1px solid var(--hair); }
+.holes h3 { font: 600 17px/1.35 var(--serif); color: var(--ink); margin: 0 0 5px; }
+.holes p { margin: 0 0 8px; font-size: 16px; line-height: 1.55; color: var(--ink); }
+.holes .try { font-size: 15px; color: var(--soft); } .holes .try b { color: var(--ink); font-weight: 600; }

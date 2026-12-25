@@ -30,7 +30,8 @@ const study = {
 };
 const box = () => ({ buf: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><rect width="90" height="90" fill="#14161C"/><circle cx="45" cy="45" r="20" fill="#F2C66D"/></svg>`), type: "image/svg+xml" });
 study["prime-music"].media = [{ src: "/api/parli/media/demo/0", caption: "A demo diagram", gif: false }, { src: "/api/parli/media/demo/1", caption: "A demo animation", gif: true }];
-const blank = () => ({ media: [], big: "", picture: "", quiz: [], fixes: [], reflections: "", quizBest: null, quizTaken: null });
+study["prime-music"].holes = [{ title: "A demo rabbit hole", hook: "A true story that goes one level deeper.", try: "Something to do with a pencil and paper." }, { title: "Another way down", hook: "This one has nothing to try." }];
+const blank = () => ({ media: [], holes: [], big: "", picture: "", quiz: [], fixes: [], reflections: "", quizBest: null, quizTaken: null });
 const row = (k) => (study[k] = study[k] || blank());
 module.exports = {
   media: async () => box(),

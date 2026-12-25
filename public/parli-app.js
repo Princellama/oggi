@@ -78,6 +78,14 @@
     else if (S.tab === "read") read(main, e);
     else if (S.tab === "quiz") quizTab(main, e);
     else say(main, e);
+    // Not in the middle of a quiz: some of them would give answers away.
+    if (!(S.tab === "quiz" && S.quiz && S.quiz.i < S.quiz.qs.length)) holes(main, e);
+  }
+  function holes(main, e) {
+    const list = e.holes || []; if (!list.length) return;
+    main.append(h("section", { class: "holes" }, h("h2", { text: "Rabbit holes" }), list.map((x) => h("article", null, h("h3", { text: x.title }), h("p", { text: x.hook }),
+      x.try ? h("p", { class: "try" }, h("b", { text: "Try it: " }), x.try) : null,
+      claude("Go down this one", `Take me down a rabbit hole: "${x.title}". It came out of my conversation on "${e.title}". What I know so far: ${x.hook}${x.try ? ` Something to try: ${x.try}` : ""}\n\nStart with the story, keep it concrete, check the facts, and stop after each step to ask what I think.`)))));
   }
   // A diagram, or a GIF that can be held still (it starts still for anyone who asks their phone for less motion).
   function figure(m) {

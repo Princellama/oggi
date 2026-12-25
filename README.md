@@ -85,6 +85,7 @@ Conversations worth keeping, added 24 Dec 2026. Same sign-in; **Parli** in the b
 - **A conversation** has **See it** (an interactive picture), **Read**, **Quiz** and **Say it back** (explain it in your own words; kept with the date).
 - **Pictures** (`public/parli-pictures.js`): `primes` rebuilds the prime staircase from the first 30 zeta zeros with the explicit formula, `atom` is a hydrogen-like cloud you can look at, `entangle` measures linked photon pairs, with a many-worlds view. A conversation with no picture opens on Read.
 - **Diagrams and GIFs** sit under the picture on See it, from the row's **Media** files (square PNG or GIF; the file name is the caption; GIFs have Pause). Standing rule from Eric, 24 Dec 2026: every time a conversation is added or gets new content, add or update a diagram and a GIF for it. Served through `/api/parli/media/<row>/<n>` because Notion's links expire.
+- **Rabbit holes** (added 25 Dec 2026) close each conversation, on every tab but hidden while a quiz is running. From the row's **Rabbit holes** column, JSON `[{title, hook, try}]`: about four concrete stories or experiments that go deeper, each with something to try and a link that opens a Claude chat on it. Claude writes them, facts checked.
 - No conversation text goes in this repo; demo notes are invented (`parli-demo.js`).
 
 ## Feeding (/feeding)

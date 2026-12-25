@@ -4,7 +4,7 @@
 // the notes, and what Eric says back. No conversation text goes in this repo (it is public).
 const N = require("./notion");
 const { _call: call, _read: read, _rich: rich, _queryAll: queryAll } = N;
-const { parseNotes, keyOf, parseQuiz, parseReflections, addLine } = require("./parli-parse");
+const { parseNotes, keyOf, parseQuiz, parseHoles, parseReflections, addLine } = require("./parli-parse");
 
 const PAGE = process.env.NOTION_CURIOUS_PAGE || "43c8f469-b674-817c-a252-d7aaeb325835";
 const STUDY = process.env.NOTION_PARLI_DS || "4418f469-b674-81bf-88d9-000bf9c968fa";
@@ -40,7 +40,7 @@ const caption = (n) => { const t = String(n).replace(IMG, "").replace(/[-_]+/g, 
 function toStudy(pg) {
   const p = pg.properties;
   return { rowId: pg.id, key: keyOf(read(p["Name"])), big: read(p["Big idea"]) || "", picture: read(p["Picture"]) || "",
-    quiz: parseQuiz(read(p["Quiz"])), fixes: String(read(p["Worth tightening"]) || "").split("\n").map((l) => l.trim()).filter(Boolean),
+    quiz: parseQuiz(read(p["Quiz"])), holes: parseHoles(read(p["Rabbit holes"])), fixes: String(read(p["Worth tightening"]) || "").split("\n").map((l) => l.trim()).filter(Boolean),
     reflections: parseReflections(read(p["Reflections"])), quizBest: read(p["Quiz best"]), quizTaken: read(p["Quiz taken"]),
     media: filesOf(pg).map((f, i) => ({ src: `/api/parli/media/${pg.id}/${i}?v=${encodeURIComponent(f.name)}`, caption: caption(f.name), gif: /\.gif$/i.test(f.name) })) };
 }
@@ -55,7 +55,7 @@ async function list(fresh) {
   try { rows = (await studyRows()).map(toStudy); } catch (e) { studyDown = true; console.error("parli study", e.message); }
   const by = new Map(rows.map((r) => [r.key, r]));
   return { section: SECTION, source, studyDown, study: `https://app.notion.com/p/${STUDY_PAGE}`, entries: entries.map((e) => {
-    const { rowId, key, ...s } = by.get(e.key) || { big: "", picture: "", quiz: [], fixes: [], reflections: [], quizBest: null, quizTaken: null, media: [] };
+    const { rowId, key, ...s } = by.get(e.key) || { big: "", picture: "", quiz: [], holes: [], fixes: [], reflections: [], quizBest: null, quizTaken: null, media: [] };
     return { ...e, ...s };
   }) };
 }

@@ -58,6 +58,13 @@ function parseQuiz(s) {
     return Array.isArray(q) ? q.filter((x) => x && x.q && Array.isArray(x.options) && x.options.length > 1 && Number.isInteger(x.answer) && x.options[x.answer] != null) : [];
   } catch { return []; }
 }
+// Rabbit holes: [{title, hook, try}]. Anything without a title and a hook is left out.
+function parseHoles(s) {
+  try {
+    const a = JSON.parse(s || "[]");
+    return Array.isArray(a) ? a.filter((x) => x && x.title && x.hook).map((x) => ({ title: String(x.title), hook: String(x.hook), try: String(x.try || "") })) : [];
+  } catch { return []; }
+}
 const parseReflections = (s) => String(s || "").split("\n").map((l) => l.match(/^(\d{4}-\d{2}-\d{2}) · (.+)$/)).filter(Boolean).map((m) => ({ day: m[1], text: m[2] }));
 const addLine = (prev, day, text) => [String(prev || "").trim(), `${day} · ${String(text).replace(/\s+/g, " ").trim()}`].filter(Boolean).join("\n");
-module.exports = { parseNotes, keyOf, parseQuiz, parseReflections, addLine };
+module.exports = { parseNotes, keyOf, parseQuiz, parseHoles, parseReflections, addLine };
