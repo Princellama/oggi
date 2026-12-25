@@ -1,0 +1,79 @@
+// /parli — conversations worth keeping. First section: Curious Conversations, Eric's talks with Grok.
+// The words live on one Notion page (Curious Conversations), read live: every heading is a conversation, so a new
+// one shows up on its own. The Parli table holds what sits on top: the big idea, the picture, the quiz, fixes to
+// the notes, and what Eric says back. No conversation text goes in this repo (it is public).
+const N = require("./notion");
+const { _call: call, _read: read, _rich: rich, _queryAll: queryAll } = N;
+const { parseNotes, keyOf, parseQuiz, parseReflections, addLine } = require("./parli-parse");
+
+const PAGE = process.env.NOTION_CURIOUS_PAGE || "43c8f469-b674-817c-a252-d7aaeb325835";
+const STUDY = process.env.NOTION_PARLI_DS || "4418f469-b674-81bf-88d9-000bf9c968fa";
+const SECTION = "Curious Conversations";
+const TTL = 60_000;
+let cache = null; // { at, entries }
+
+async function blocks(id, depth = 0) {
+  const out = [];
+  let cursor;
+  do {
+    const r = await call("GET", `/blocks/${id}/children?page_size=100${cursor ? "&start_cursor=" + encodeURIComponent(cursor) : ""}`);
+    for (const b of r.results) {
+      const d = b[b.type] || {};
+      out.push({ type: b.type, runs: (d.rich_text || []).map((t) => ({ text: t.plain_text, bold: !!(t.annotations && t.annotations.bold) })) });
+      if (b.has_children && depth < 2 && b.type !== "child_page" && b.type !== "child_database") out.push(...(await blocks(b.id, depth + 1)));
+    }
+    cursor = r.has_more ? r.next_cursor : undefined;
+  } while (cursor && out.length < 3000);
+  return out;
+}
+async function notes(fresh) {
+  if (!fresh && cache && Date.now() - cache.at < TTL) return cache.entries;
+  const entries = parseNotes(await blocks(PAGE));
+  cache = { at: Date.now(), entries };
+  return entries;
+}
+function toStudy(pg) {
+  const p = pg.properties;
+  return { rowId: pg.id, key: keyOf(read(p["Name"])), big: read(p["Big idea"]) || "", picture: read(p["Picture"]) || "",
+    quiz: parseQuiz(read(p["Quiz"])), fixes: String(read(p["Worth tightening"]) || "").split("\n").map((l) => l.trim()).filter(Boolean),
+    reflections: parseReflections(read(p["Reflections"])), quizBest: read(p["Quiz best"]), quizTaken: read(p["Quiz taken"]) };
+}
+const studyRows = () => queryAll(STUDY, { filter: { property: "Section", select: { equals: SECTION } } });
+
+async function list(fresh) {
+  const source = `https://app.notion.com/p/${PAGE.replace(/-/g, "")}`;
+  let entries;
+  // Notion answers 404 for a page the integration can't see: say so, rather than show an empty page.
+  try { entries = await notes(fresh); } catch (e) { if (e.status === 404 || e.status === 403) return { section: SECTION, source, needsAccess: true, entries: [] }; throw e; }
+  let rows = [], studyDown = false;
+  try { rows = (await studyRows()).map(toStudy); } catch (e) { studyDown = true; console.error("parli study", e.message); }
+  const by = new Map(rows.map((r) => [r.key, r]));
+  return { section: SECTION, source, studyDown, entries: entries.map((e) => {
+    const { rowId, key, ...s } = by.get(e.key) || { big: "", picture: "", quiz: [], fixes: [], reflections: [], quizBest: null, quizTaken: null };
+    return { ...e, ...s };
+  }) };
+}
+
+// The study row for a conversation, made the first time Eric writes on one Claude hasn't prepared yet.
+async function rowFor(key) {
+  const rows = await studyRows();
+  const hit = rows.find((r) => keyOf(read(r.properties["Name"])) === key);
+  if (hit) return hit;
+  const e = (await notes()).find((x) => x.key === key);
+  if (!e) throw Object.assign(new Error("No such conversation"), { status: 404 });
+  return call("POST", "/pages", { parent: { type: "data_source_id", data_source_id: STUDY },
+    properties: { Name: { title: rich(e.title) }, Section: { select: { name: SECTION } } } });
+}
+async function reflect(key, day, text) {
+  const pg = await rowFor(key);
+  const next = addLine(read(pg.properties["Reflections"]), day, text);
+  await call("PATCH", `/pages/${pg.id}`, { properties: { Reflections: { rich_text: rich(next) } } });
+  return { reflections: parseReflections(next) };
+}
+async function saveQuiz(key, day, pct) {
+  const pg = await rowFor(key);
+  const best = Math.max(pct, read(pg.properties["Quiz best"]) ?? 0);
+  await call("PATCH", `/pages/${pg.id}`, { properties: { "Quiz best": { number: best }, "Quiz taken": { date: { start: day } } } });
+  return { quizBest: best, quizTaken: day };
+}
+module.exports = { list, reflect, saveQuiz };

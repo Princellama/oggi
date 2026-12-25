@@ -1,0 +1,37 @@
+// Demo data for /parli (OGGI_DEMO=1). Invented notes run through the real parser; nothing from Eric's page.
+const { parseNotes, addLine, parseReflections } = require("./parli-parse");
+const B = (type, ...runs) => ({ type, runs: runs.map((r) => (Array.isArray(r) ? { text: r[0], bold: true } : { text: r, bold: false })) });
+const blocks = [
+  B("paragraph", "A running record."),
+  B("heading_2", "1. Prime Music (updated December 1, 2026)"),
+  B("paragraph", ["The real thing:"], " Primes look random up close and orderly from far away."),
+  B("paragraph", ["Eric's framing:"], " Demo framing goes here."),
+  B("paragraph", ["Eric's own words:"], " \"A demo line.\" \"Another demo line.\""),
+  B("paragraph", ["Open thread:"], " Where to go next."),
+  B("heading_2", "Template for future entries"),
+  B("bulleted_list_item", ["The real thing:"], " the actual concept"),
+  B("heading_2", "Inside an Atom (December 2, 2026)"),
+  B("paragraph", ["The core model:"]),
+  B("bulleted_list_item", "Protons and neutrons sit in the middle."),
+  B("bulleted_list_item", "Electrons form a cloud."),
+  B("heading_2", "Linked Photons (December 2, 2026)"),
+  B("paragraph", ["The analogy:"], " One photon in, two out."),
+  B("heading_2", "Why Bread Rises (December 3, 2026)"),
+  B("paragraph", "Yeast eats sugar and gives off gas. No study row yet."),
+];
+const quiz = [
+  { q: "What do primes look like from far away?", options: ["Orderly", "Random", "Missing", "Even"], answer: 0, why: "Random up close, orderly from far away." },
+  { q: "What sits in the middle of an atom?", options: ["The nucleus", "The cloud", "A photon", "Nothing at all"], answer: 0, why: "Protons and neutrons." },
+];
+const study = {
+  "prime-music": { big: "Random up close, orderly from afar.", picture: "primes", quiz, fixes: ["A demo fix to the notes."], reflections: "2026-12-05 · A demo reflection.", quizBest: 50, quizTaken: "2026-12-05" },
+  "inside-an-atom": { big: "An electron is a map of maybes.", picture: "atom", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
+  "linked-photons": { big: "Two photons, one state.", picture: "entangle", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
+};
+const blank = () => ({ big: "", picture: "", quiz: [], fixes: [], reflections: "", quizBest: null, quizTaken: null });
+const row = (k) => (study[k] = study[k] || blank());
+module.exports = {
+  list: async () => ({ section: "Curious Conversations", source: "https://app.notion.com", entries: parseNotes(blocks).map((e) => { const s = study[e.key] || blank(); return { ...e, ...s, reflections: parseReflections(s.reflections) }; }) }),
+  reflect: async (k, day, text) => { const r = row(k); r.reflections = addLine(r.reflections, day, text); return { reflections: parseReflections(r.reflections) }; },
+  saveQuiz: async (k, day, pct) => { const r = row(k); r.quizBest = Math.max(pct, r.quizBest ?? 0); r.quizTaken = day; return { quizBest: r.quizBest, quizTaken: day }; },
+};

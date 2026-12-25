@@ -1,0 +1,63 @@
+// Turns the Curious Conversations page into conversations, and reads the small text formats in the Parli table.
+// Tolerant on purpose: Grok writes the page, and its layout drifts from one entry to the next.
+const DATE = /\(\s*(?:updated\s+|added\s+)?([A-Z][a-z]+ \d{1,2},? \d{4})\s*\)\s*$/i;
+
+const cleanTitle = (t) => String(t || "").replace(DATE, "").replace(/^\s*\d+[.)]\s*/, "").trim();
+const keyOf = (t) => cleanTitle(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
+function dateOf(t) {
+  const m = String(t || "").match(DATE);
+  if (!m) return null;
+  const d = new Date(m[1].replace(",", "") + " 12:00 UTC");
+  return isNaN(d) ? null : d.toISOString().slice(0, 10);
+}
+// "Label: text" when the paragraph opens in bold; the colon may sit inside or just after the bold.
+function labelled(runs) {
+  let i = 0, lab = "";
+  while (i < runs.length && (runs[i].bold || (lab && !runs[i].text.trim()))) lab += runs[i++].text;
+  if (!lab.trim() || lab.length > 90) return null;
+  let rest = runs.slice(i).map((r) => r.text).join("");
+  if (/:\s*$/.test(lab)) lab = lab.replace(/:\s*$/, "");
+  else if (/^\s*:/.test(rest)) rest = rest.replace(/^\s*:/, "");
+  else if (rest.trim()) return null; // bold words opening a sentence, not a label
+  return { label: lab.trim(), text: rest.trim() };
+}
+const quotesIn = (s) => { const q = [...String(s).matchAll(/[“"]([^”"]+)[”"]/g)].map((m) => m[1].trim()).filter(Boolean); return q.length ? q : s ? [s] : []; };
+
+function parseNotes(blocks) {
+  const out = [];
+  let cur = null, part = null;
+  const add = (label) => { part = { label, body: [] }; cur.parts.push(part); };
+  for (const b of blocks) {
+    const text = b.runs.map((r) => r.text).join("").trim();
+    if (b.type === "heading_1" || b.type === "heading_2") {
+      part = null;
+      cur = !text || /^template\b/i.test(text) ? null : { key: keyOf(text), title: cleanTitle(text), date: dateOf(text), parts: [] };
+      if (cur) { const n = out.filter((e) => e.key === cur.key || e.key.startsWith(cur.key + "--")).length; if (n) cur.key += "--" + (n + 1); out.push(cur); }
+      continue;
+    }
+    if (!cur || !text) continue;
+    if (b.type === "heading_3" || b.type === "heading_4") { add(text.replace(/:$/, "")); continue; }
+    const bullet = /list_item|to_do/.test(b.type);
+    if (!bullet) {
+      const l = labelled(b.runs);
+      if (l) { add(l.label); if (l.text) part.body.push({ t: l.text }); continue; }
+    }
+    if (!part) add("");
+    part.body.push(bullet ? { t: text, li: true } : { t: text });
+  }
+  for (const e of out) {
+    const own = e.parts.filter((p) => /own words/i.test(p.label));
+    e.quotes = own.flatMap((p) => p.body.flatMap((x) => quotesIn(x.t)));
+    e.parts = e.parts.filter((p) => !own.includes(p) && p.body.length);
+  }
+  return out.filter((e) => e.parts.length || e.quotes.length);
+}
+function parseQuiz(s) {
+  try {
+    const q = JSON.parse(s || "[]");
+    return Array.isArray(q) ? q.filter((x) => x && x.q && Array.isArray(x.options) && x.options.length > 1 && Number.isInteger(x.answer) && x.options[x.answer] != null) : [];
+  } catch { return []; }
+}
+const parseReflections = (s) => String(s || "").split("\n").map((l) => l.match(/^(\d{4}-\d{2}-\d{2}) · (.+)$/)).filter(Boolean).map((m) => ({ day: m[1], text: m[2] }));
+const addLine = (prev, day, text) => [String(prev || "").trim(), `${day} · ${String(text).replace(/\s+/g, " ").trim()}`].filter(Boolean).join("\n");
+module.exports = { parseNotes, keyOf, parseQuiz, parseReflections, addLine };

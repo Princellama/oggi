@@ -26,6 +26,7 @@ const libri = DEMO ? require("./libri-demo") : require("./libri");
 const coinstore = DEMO ? require("./coin-demo") : require("./coin");
 const nworth = DEMO ? require("./networth-demo") : require("./networth");
 const techstack = DEMO ? require("./techstack-demo") : require("./techstack");
+const parli = DEMO ? require("./parli-demo") : require("./parli");
 const vboard = require("./visionboard");
 const vacts = require("./vbactions");
 const vshare = require("./vbshare");
@@ -870,6 +871,25 @@ app.post("/api/libri/:id/club/answer", requireAuth, wrap(async (req, res) => {
 app.get(["/libri", "/libri/", "/libri/:id"], (req, res) => {
   res.set("Cache-Control", "no-cache");
   res.sendFile(path.join(__dirname, "public", "libri.html"));
+});
+
+// ---------- /parli (Curious Conversations) ----------
+// Eric's talks with Grok, read live from one Notion page, with a picture, a quiz and his own reflections on each.
+const isTalk = (s) => /^[a-z0-9-]{1,90}$/.test(String(s || ""));
+app.get("/api/parli", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await parli.list(req.query.fresh === "1")); }));
+app.post("/api/parli/:key/reflect", requireAuth, wrap(async (req, res) => {
+  const text = String((req.body || {}).text || "").trim();
+  if (!isTalk(req.params.key) || !text) throw bad("reflection");
+  res.json(await parli.reflect(req.params.key, localDate(req), text.slice(0, 1800)));
+}));
+app.post("/api/parli/:key/quiz", requireAuth, wrap(async (req, res) => {
+  const pct = Math.round(Number((req.body || {}).pct));
+  if (!isTalk(req.params.key) || !Number.isFinite(pct) || pct < 0 || pct > 100) throw bad("pct");
+  res.json(await parli.saveQuiz(req.params.key, localDate(req), pct));
+}));
+app.get(["/parli", "/parli/", "/parli/:key"], (req, res) => {
+  res.set("Cache-Control", "no-cache");
+  res.sendFile(path.join(__dirname, "public", "parli.html"));
 });
 
 // ---------- /fit (London) ----------

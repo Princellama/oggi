@@ -76,6 +76,16 @@ Eric's training, coached by **London** (a former European gymnastics champion in
 - **Talk to London** opens a Claude chat that answers as him, carrying this week's sessions, misses, the last session's sets and the waist check-ins.
 - The program (sessions, rep ranges, increments, cues, swaps, start date) lives in `public/fit-data.js`, not Notion. Exercise ids are stored on every set row, so add a new id rather than reusing one.
 
+## Parli (/parli)
+
+Conversations worth keeping, added 24 Dec 2026. Same sign-in; **Parli** in the bottom nav, after Libri. First section: **Curious Conversations**, Eric's talks with Grok.
+
+- **The words** come live from the Notion page *Curious Conversations* (`43c8f469-b674-817c-a252-d7aaeb325835`, override `NOTION_CURIOUS_PAGE`). Every heading is a conversation (the *Template* heading is skipped), a paragraph opening in bold with a colon is a part, and *Eric's own words* become the pull quotes. A new entry shows up on its own within a minute. That page must be connected to the oggi integration; until it is, /parli says so.
+- **The study layer** is the **Parli** table (`4418f469-b674-81bf-88d9-000bf9c968fa`, under Second Brain, override `NOTION_PARLI_DS`), matched by title. Claude: Name, Section, Big idea, Picture, Quiz (JSON `[{q, options, answer, why}]`, answer 0-based; the page shuffles the options), Worth tightening (one fix a line). App: Reflections (`YYYY-MM-DD · text`, one a line), Quiz best, Quiz taken.
+- **A conversation** has **See it** (an interactive picture), **Read**, **Quiz** and **Say it back** (explain it in your own words; kept with the date).
+- **Pictures** (`public/parli-pictures.js`): `primes` rebuilds the prime staircase from the first 30 zeta zeros with the explicit formula, `atom` is a hydrogen-like cloud you can look at, `entangle` measures linked photon pairs, with a many-worlds view. A conversation with no picture opens on Read.
+- No conversation text goes in this repo; demo notes are invented (`parli-demo.js`).
+
 ## Feeding (/feeding)
 
 The Nov 11 SCE lunch for 70 at Kingdom Hall C (added 6 Nov 2026), same sign-in. Tabs: **Dishes** (each cook's dish, status Not confirmed → Confirmed → Cooking → Dropped off, six check-ins, amount, needs from us, notes; add a dish), **Supplies** (Costco / Borrow / Have it / Cooks bring, filters, in-hand and returned checkboxes), **Timeline** (before, the day, after; fixed times in red) and **Notes** (cooks, venue, money). Everything is one Notion table, **Feeding** (`2cd7738e-1ecb-4904-a54c-58962864d29d`, under Second Brain / Medicare Marketing), one row per dish, supply, step or note (Kind). The page re-reads it every minute, so Claude's edits show up.
