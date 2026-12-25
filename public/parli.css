@@ -50,3 +50,7 @@
 .pa .prompt { font: 600 19px/1.4 var(--serif); color: var(--ink); margin: 0 0 12px; }
 .pa .co-acts a { text-align: right; }
 @media (max-width: 420px) { .talk { grid-template-columns: 92px 1fr; } .pic canvas { height: 270px; } .tabs button { padding: 9px 9px; } }
+.media { margin: 22px 0 0; }
+.media img, .media canvas { display: block; width: 100%; height: auto; border-radius: 14px; background: #14161C; }
+:root[data-theme="dark"] .media img { filter: none; }
+.media figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13.5px; color: var(--soft); }

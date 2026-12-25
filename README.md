@@ -84,6 +84,7 @@ Conversations worth keeping, added 24 Dec 2026. Same sign-in; **Parli** in the b
 - **The study layer** is the **Parli** table (`4418f469-b674-81bf-88d9-000bf9c968fa`, under Second Brain, override `NOTION_PARLI_DS`), matched by title. Claude: Name, Section, Big idea, Picture, Quiz (JSON `[{q, options, answer, why}]`, answer 0-based; the page shuffles the options), Worth tightening (one fix a line). App: Reflections (`YYYY-MM-DD · text`, one a line), Quiz best, Quiz taken.
 - **A conversation** has **See it** (an interactive picture), **Read**, **Quiz** and **Say it back** (explain it in your own words; kept with the date).
 - **Pictures** (`public/parli-pictures.js`): `primes` rebuilds the prime staircase from the first 30 zeta zeros with the explicit formula, `atom` is a hydrogen-like cloud you can look at, `entangle` measures linked photon pairs, with a many-worlds view. A conversation with no picture opens on Read.
+- **Diagrams and GIFs** sit under the picture on See it, from the row's **Media** files (square PNG or GIF; the file name is the caption; GIFs have Pause). Standing rule from Eric, 24 Dec 2026: every time a conversation is added or gets new content, add or update a diagram and a GIF for it. Served through `/api/parli/media/<row>/<n>` because Notion's links expire.
 - No conversation text goes in this repo; demo notes are invented (`parli-demo.js`).
 
 ## Feeding (/feeding)

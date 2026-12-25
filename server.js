@@ -877,6 +877,14 @@ app.get(["/libri", "/libri/", "/libri/:id"], (req, res) => {
 // Eric's talks with Grok, read live from one Notion page, with a picture, a quiz and his own reflections on each.
 const isTalk = (s) => /^[a-z0-9-]{1,90}$/.test(String(s || ""));
 app.get("/api/parli", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await parli.list(req.query.fresh === "1")); }));
+app.get("/api/parli/media/:row/:i", requireAuth, wrap(async (req, res) => {
+  if (!/^[0-9a-z-]{4,40}$/i.test(req.params.row) || !/^\d{1,2}$/.test(req.params.i)) throw bad("media");
+  const img = await parli.media(req.params.row, Number(req.params.i));
+  if (!img) return res.status(404).end();
+  res.set("Content-Type", img.type);
+  res.set("Cache-Control", "private, max-age=3600");
+  res.send(img.buf);
+}));
 app.post("/api/parli/:key/reflect", requireAuth, wrap(async (req, res) => {
   const text = String((req.body || {}).text || "").trim();
   if (!isTalk(req.params.key) || !text) throw bad("reflection");

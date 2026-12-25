@@ -32,11 +32,16 @@ async function notes(fresh) {
   cache = { at: Date.now(), entries };
   return entries;
 }
+// Diagrams and GIFs from the row's Media files. Notion's links expire, so the page asks for them through Oggi.
+const IMG = /\.(png|jpe?g|gif|webp)$/i;
+const filesOf = (pg) => ((pg.properties["Media"] && pg.properties["Media"].files) || []).filter((f) => IMG.test(f.name || ""));
+const caption = (n) => { const t = String(n).replace(IMG, "").replace(/[-_]+/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 function toStudy(pg) {
   const p = pg.properties;
   return { rowId: pg.id, key: keyOf(read(p["Name"])), big: read(p["Big idea"]) || "", picture: read(p["Picture"]) || "",
     quiz: parseQuiz(read(p["Quiz"])), fixes: String(read(p["Worth tightening"]) || "").split("\n").map((l) => l.trim()).filter(Boolean),
-    reflections: parseReflections(read(p["Reflections"])), quizBest: read(p["Quiz best"]), quizTaken: read(p["Quiz taken"]) };
+    reflections: parseReflections(read(p["Reflections"])), quizBest: read(p["Quiz best"]), quizTaken: read(p["Quiz taken"]),
+    media: filesOf(pg).map((f, i) => ({ src: `/api/parli/media/${pg.id}/${i}?v=${encodeURIComponent(f.name)}`, caption: caption(f.name), gif: /\.gif$/i.test(f.name) })) };
 }
 const studyRows = () => queryAll(STUDY, { filter: { property: "Section", select: { equals: SECTION } } });
 
@@ -49,7 +54,7 @@ async function list(fresh) {
   try { rows = (await studyRows()).map(toStudy); } catch (e) { studyDown = true; console.error("parli study", e.message); }
   const by = new Map(rows.map((r) => [r.key, r]));
   return { section: SECTION, source, studyDown, entries: entries.map((e) => {
-    const { rowId, key, ...s } = by.get(e.key) || { big: "", picture: "", quiz: [], fixes: [], reflections: [], quizBest: null, quizTaken: null };
+    const { rowId, key, ...s } = by.get(e.key) || { big: "", picture: "", quiz: [], fixes: [], reflections: [], quizBest: null, quizTaken: null, media: [] };
     return { ...e, ...s };
   }) };
 }
@@ -76,4 +81,14 @@ async function saveQuiz(key, day, pct) {
   await call("PATCH", `/pages/${pg.id}`, { properties: { "Quiz best": { number: best }, "Quiz taken": { date: { start: day } } } });
   return { quizBest: best, quizTaken: day };
 }
-module.exports = { list, reflect, saveQuiz };
+const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp" };
+async function media(rowId, i) {
+  // Only pictures on rows of the Parli table, never another page's files.
+  const pg = (await studyRows()).find((r) => r.id.replace(/-/g, "") === String(rowId).replace(/-/g, ""));
+  const f = pg && filesOf(pg)[i], url = f && ((f.file && f.file.url) || (f.external && f.external.url));
+  if (!url) return null;
+  const r = await fetch(url);
+  if (!r.ok) return null;
+  return { buf: Buffer.from(await r.arrayBuffer()), type: TYPES[f.name.split(".").pop().toLowerCase()] };
+}
+module.exports = { media, list, reflect, saveQuiz };

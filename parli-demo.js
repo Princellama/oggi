@@ -28,9 +28,12 @@ const study = {
   "inside-an-atom": { big: "An electron is a map of maybes.", picture: "atom", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
   "linked-photons": { big: "Two photons, one state.", picture: "entangle", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
 };
-const blank = () => ({ big: "", picture: "", quiz: [], fixes: [], reflections: "", quizBest: null, quizTaken: null });
+const box = () => ({ buf: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><rect width="90" height="90" fill="#14161C"/><circle cx="45" cy="45" r="20" fill="#F2C66D"/></svg>`), type: "image/svg+xml" });
+study["prime-music"].media = [{ src: "/api/parli/media/demo/0", caption: "A demo diagram", gif: false }, { src: "/api/parli/media/demo/1", caption: "A demo animation", gif: true }];
+const blank = () => ({ media: [], big: "", picture: "", quiz: [], fixes: [], reflections: "", quizBest: null, quizTaken: null });
 const row = (k) => (study[k] = study[k] || blank());
 module.exports = {
+  media: async () => box(),
   list: async () => ({ section: "Curious Conversations", source: "https://app.notion.com", entries: parseNotes(blocks).map((e) => { const s = study[e.key] || blank(); return { ...e, ...s, reflections: parseReflections(s.reflections) }; }) }),
   reflect: async (k, day, text) => { const r = row(k); r.reflections = addLine(r.reflections, day, text); return { reflections: parseReflections(r.reflections) }; },
   saveQuiz: async (k, day, pct) => { const r = row(k); r.quizBest = Math.max(pct, r.quizBest ?? 0); r.quizTaken = day; return { quizBest: r.quizBest, quizTaken: day }; },

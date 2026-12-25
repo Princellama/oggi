@@ -65,13 +65,30 @@
 
   function onePage(main, e) {
     main.append(h("h1", { class: "one", text: e.title }), h("p", { class: "big", text: e.big || (e.date ? day(e.date) : "") }));
-    const tabs = [pics[e.picture] ? ["see", "See it"] : null, ["read", "Read"], ["quiz", "Quiz"], ["say", "Say it back"]].filter(Boolean);
+    const media = e.media || [], tabs = [pics[e.picture] || media.length ? ["see", "See it"] : null, ["read", "Read"], ["quiz", "Quiz"], ["say", "Say it back"]].filter(Boolean);
     if (!tabs.some((t) => t[0] === S.tab)) S.tab = tabs[0][0];
     main.append(h("div", { class: "tabs" }, tabs.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), text: t, onclick: () => { S.tab = k; if (k !== "quiz") S.quiz = null; render(); } }))));
-    if (S.tab === "see") { const box = h("div"); main.append(box); S.stop = pics[e.picture].mount(box); }
+    if (S.tab === "see") {
+      if (pics[e.picture]) { const box = h("div"); main.append(box); S.stop = pics[e.picture].mount(box); }
+      for (const m of media) main.append(figure(m));
+    }
     else if (S.tab === "read") read(main, e);
     else if (S.tab === "quiz") quizTab(main, e);
     else say(main, e);
+  }
+  // A diagram, or a GIF that can be held still (it starts still for anyone who asks their phone for less motion).
+  function figure(m) {
+    const img = h("img", { src: m.src, alt: m.caption, loading: "lazy", width: 900, height: 900 }), cap = h("figcaption", null, h("span", { text: m.caption }));
+    const fig = h("figure", { class: "media" }, img, cap);
+    img.addEventListener("error", () => fig.remove());
+    if (m.gif) {
+      const cv = h("canvas", { role: "img", "aria-label": m.caption, hidden: true });
+      const hold = (on) => { if (on) { cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext("2d").drawImage(img, 0, 0); } cv.hidden = !on; img.hidden = on; b.textContent = on ? "Play" : "Pause"; };
+      const b = h("button", { class: "textlink", type: "button", text: "Pause", onclick: () => hold(cv.hidden) });
+      img.after(cv); cap.append(b);
+      if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) img.addEventListener("load", () => hold(true), { once: true });
+    }
+    return fig;
   }
   function read(main, e) {
     if (e.quotes.length) main.append(h("blockquote", { class: "said" }, e.quotes.map((q) => h("p", { text: `“${q}”` }))));
@@ -85,7 +102,7 @@
   }
   function quizTab(main, e) {
     if (!e.quiz.length) {
-      main.append(h("p", { class: "empty", text: "No quiz yet for this one." }), claude("Ask Claude to write it", `Write the study row for "${e.title}" in my Parli table in Notion (under Second Brain). Read that entry on Curious Conversations (${S.data.source}) and follow the column descriptions: Name, Section, Big idea, Quiz and Worth tightening. Check the facts, and keep the options about the same length.`));
+      main.append(h("p", { class: "empty", text: "No quiz yet for this one." }), claude("Ask Claude to write it, with a diagram and a GIF", `Write the study row for "${e.title}" in my Parli table in Notion (under Second Brain). Read that entry on Curious Conversations (${S.data.source}) and follow the column descriptions: Name, Section, Big idea, Quiz, Worth tightening and Media. For Media, draw one diagram (PNG) and one looping GIF, square, in the dark style of the other rows, and upload them. Check the facts, and keep the options about the same length.`));
       return;
     }
     if (!S.quiz || S.quiz.key !== e.key) {
