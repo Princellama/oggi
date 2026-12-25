@@ -54,3 +54,5 @@
 .media img, .media canvas { display: block; width: 100%; height: auto; border-radius: 14px; background: #14161C; }
 :root[data-theme="dark"] .media img { filter: none; }
 .media figcaption { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13.5px; color: var(--soft); }
+.pa .tabs + .media { margin-top: 0; }
+.below { margin-top: 22px; }

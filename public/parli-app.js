@@ -68,9 +68,12 @@
     const media = e.media || [], tabs = [pics[e.picture] || media.length ? ["see", "See it"] : null, ["read", "Read"], ["quiz", "Quiz"], ["say", "Say it back"]].filter(Boolean);
     if (!tabs.some((t) => t[0] === S.tab)) S.tab = tabs[0][0];
     main.append(h("div", { class: "tabs" }, tabs.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), text: t, onclick: () => { S.tab = k; if (k !== "quiz") S.quiz = null; render(); } }))));
+    if (S.data.studyDown) main.append(h("div", { class: "fixes" }, h("h3", { text: "Diagrams and quizzes aren't loading" }), h("p", { text: "Oggi can't read the Parli table in Notion. Open it, tap •••, then Connections, and add oggi." }), h("p", null, h("a", { href: S.data.study, target: "_blank", rel: "noopener", text: "Open the Parli table" }))));
     if (S.tab === "see") {
-      if (pics[e.picture]) { const box = h("div"); main.append(box); S.stop = pics[e.picture].mount(box); }
-      for (const m of media) main.append(figure(m));
+      const still = media.filter((m) => !m.gif), moving = media.filter((m) => m.gif);
+      for (const m of still) main.append(figure(m));
+      if (pics[e.picture]) { const box = h("div", { class: still.length ? "below" : null }); main.append(box); S.stop = pics[e.picture].mount(box); }
+      for (const m of moving) main.append(figure(m));
     }
     else if (S.tab === "read") read(main, e);
     else if (S.tab === "quiz") quizTab(main, e);
@@ -80,7 +83,7 @@
   function figure(m) {
     const img = h("img", { src: m.src, alt: m.caption, loading: "lazy", width: 900, height: 900 }), cap = h("figcaption", null, h("span", { text: m.caption }));
     const fig = h("figure", { class: "media" }, img, cap);
-    img.addEventListener("error", () => fig.remove());
+    img.addEventListener("error", () => { fig.textContent = ""; fig.append(h("p", { class: "empty" }, `“${m.caption}” didn't load. `, h("button", { class: "textlink", type: "button", text: "Try again", onclick: () => fig.replaceWith(figure({ ...m, src: m.src.split("&r=")[0] + "&r=" + Date.now() })) }))); });
     if (m.gif) {
       const cv = h("canvas", { role: "img", "aria-label": m.caption, hidden: true });
       const hold = (on) => { if (on) { cv.width = img.naturalWidth; cv.height = img.naturalHeight; cv.getContext("2d").drawImage(img, 0, 0); } cv.hidden = !on; img.hidden = on; b.textContent = on ? "Play" : "Pause"; };

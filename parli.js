@@ -8,6 +8,7 @@ const { parseNotes, keyOf, parseQuiz, parseReflections, addLine } = require("./p
 
 const PAGE = process.env.NOTION_CURIOUS_PAGE || "43c8f469-b674-817c-a252-d7aaeb325835";
 const STUDY = process.env.NOTION_PARLI_DS || "4418f469-b674-81bf-88d9-000bf9c968fa";
+const STUDY_PAGE = "4418f469b6748167b544d41c44058162"; // the table itself, for the link when Oggi can't read it
 const SECTION = "Curious Conversations";
 const TTL = 60_000;
 let cache = null; // { at, entries }
@@ -53,7 +54,7 @@ async function list(fresh) {
   let rows = [], studyDown = false;
   try { rows = (await studyRows()).map(toStudy); } catch (e) { studyDown = true; console.error("parli study", e.message); }
   const by = new Map(rows.map((r) => [r.key, r]));
-  return { section: SECTION, source, studyDown, entries: entries.map((e) => {
+  return { section: SECTION, source, studyDown, study: `https://app.notion.com/p/${STUDY_PAGE}`, entries: entries.map((e) => {
     const { rowId, key, ...s } = by.get(e.key) || { big: "", picture: "", quiz: [], fixes: [], reflections: [], quizBest: null, quizTaken: null, media: [] };
     return { ...e, ...s };
   }) };
