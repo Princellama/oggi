@@ -1,4 +1,4 @@
-/* Oggi · /parli — conversations worth keeping. The list, then one conversation:
+/* Oggi · /HeyGrok (was /parli) — conversations worth keeping. The list, then one conversation:
    See it (a picture to play with), Read, Quiz, and Say it back. */
 (function () {
   "use strict";
@@ -23,7 +23,8 @@
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }
-  const S = { data: null, tab: null, quiz: null, stop: null, pull: null, drafts: {} };
+  const BASE = "/HeyGrok";
+  const S = { voice: null, data: null, tab: null, quiz: null, stop: null, pull: null, drafts: {} };
   const pics = window.ParliPictures || {};
   const claude = (text, prompt) => h("a", { class: "textlink", target: "_blank", rel: "noopener", href: "https://claude.ai/new?q=" + encodeURIComponent(prompt), text });
   const shuffle = (a) => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -33,27 +34,28 @@
 
   function listPage(main) {
     const d = S.data, es = d.entries;
-    main.append(h("h1", { class: "pa-title", text: "Parli" }));
+    const hero = h("section", { class: "hg-hero" }); main.append(hero);
     if (d.needsAccess) {
       main.append(h("div", { class: "co-card" }, h("h2", { class: "pa-title", style: "font-size:22px;margin-bottom:8px", text: "Connect the page once" }),
         h("p", { text: "Oggi can't see Curious Conversations in Notion yet. Open it, tap ••• at the top right, then Connections, and add oggi." }),
         h("div", { class: "co-acts" }, h("a", { class: "btn", href: d.source, target: "_blank", rel: "noopener", text: "Open it in Notion" }), h("button", { class: "textlink", type: "button", text: "Check again", onclick: () => load(true) }))));
       return;
     }
-    const lines = es.flatMap((e) => e.quotes.map((q) => ({ q, e })));
-    if (lines.length) {
-      if (S.pull == null) S.pull = Math.floor(Math.random() * lines.length);
-      const l = lines[S.pull % lines.length];
-      main.append(h("div", { class: "pa-pull" }, h("button", { type: "button", title: "Show another", onclick: () => { S.pull++; render(); } },
-        h("span", { class: "q", text: `“${l.q}”` }), h("span", { class: "from", text: `You, on ${l.e.title}` + (lines.length > 1 ? ". Tap for another." : "") }))));
-    }
+    // The car's light bar "says" these, one at a time: a hello, Eric's own words from the talks, and the newest one.
+    const said = es.flatMap((e) => e.quotes.map((q) => ({ text: `You said, on ${e.title}: “${q}”`, speak: `You said: ${q}` })));
+    const newest = es.slice().sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")))[0];
+    const lines = [{ text: `Hey Eric. I'm keeping ${es.length} conversation${es.length === 1 ? "" : "s"} for you.` }, ...shuffle(said).slice(0, 4)];
+    if (newest) lines.splice(1, 0, { text: `Newest: ${newest.title}.` + (newest.big ? ` ${newest.big}` : "") });
+    lines.push({ text: "Pick one up below, or let me quiz you on everything." });
+    if (window.HeyGrokVoice) S.stop = window.HeyGrokVoice.mount(hero, { title: "HeyGrok", eyebrow: d.section, lines });
+    else hero.append(h("h1", { class: "pa-title", text: "HeyGrok" }));
     const all = es.flatMap((e) => e.quiz.map((q) => ({ q, key: e.key, title: e.title })));
-    main.append(h("div", { class: "pa-row" }, h("h2", { text: d.section }), all.length ? h("button", { class: "btn", type: "button", text: "Quiz me on everything", onclick: () => { start(shuffle(all).slice(0, 10), null); S.quiz.all = all; go("/parli/quiz"); } }) : null));
+    main.append(h("div", { class: "pa-row" }, h("h2", { text: d.section }), all.length ? h("button", { class: "btn", type: "button", text: "Quiz me on everything", onclick: () => { start(shuffle(all).slice(0, 10), null); S.quiz.all = all; go(BASE + "/quiz"); } }) : null));
     if (!es.length) main.append(h("p", { class: "empty", text: "Nothing saved yet. Add a heading to the Notion page and it shows up here." }));
     const box = h("div", { class: "talks" }); main.append(box);
     for (const e of es) {
       const cv = pics[e.picture] ? h("canvas", { "aria-hidden": "true" }) : null;
-      box.append(h("a", { class: "talk", href: "/parli/" + e.key, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); go("/parli/" + e.key); } },
+      box.append(h("a", { class: "talk", href: BASE + "/" + e.key, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); go(BASE + "/" + e.key); } },
         h("span", { class: "thumb" }, cv || h("b", { "aria-hidden": "true", text: e.title.replace(/^(the|an?)\s+/i, "").slice(0, 1).toUpperCase() })),
         h("span", { class: "in" }, h("span", { class: "t", text: e.title }), h("span", { class: "b", text: e.big || (e.parts[0] && e.parts[0].body[0] || { t: "" }).t.slice(0, 120) }),
           h("span", { class: "m" }, e.date ? h("span", { text: day(e.date) }) : null, h("span", { text: e.quizBest != null ? `Quiz best ${e.quizBest}%` : e.quiz.length ? `${e.quiz.length} questions` : "No quiz yet" }), e.reflections.length ? h("span", { text: `Said back ${e.reflections.length}×` }) : null))));
@@ -130,7 +132,7 @@
       if (e && !Q.saved) { Q.saved = true; api("POST", `/api/parli/${e.key}/quiz`, { pct, d: today() }).then((r) => Object.assign(e, r)).catch(() => toast("Score not saved to Notion.")); }
       const missed = Q.qs.filter((_, i) => !Q.marks[i]);
       main.append(h("div", { class: "qz score" }, dots(true), h("p", { class: "big", text: `${right} of ${Q.qs.length}` }), h("p", { text: missed.length ? "Here's what to go back to." : "Every one. Now try saying it back in your own words." }),
-        h("div", { class: "co-acts" }, h("button", { class: "textlink", type: "button", text: e ? "Say it back" : "Back to Parli", onclick: () => { S.quiz = null; if (e) { S.tab = "say"; render(); } else go("/parli"); } }),
+        h("div", { class: "co-acts" }, h("button", { class: "textlink", type: "button", text: e ? "Say it back" : "Back to HeyGrok", onclick: () => { S.quiz = null; if (e) { S.tab = "say"; render(); } else go(BASE); } }),
           h("button", { class: "btn", type: "button", text: "Again", onclick: () => { const all = Q.all; start(all ? shuffle(all).slice(0, 10) : Q.list, Q.key); S.quiz.all = all; render(); } }))));
       for (const m of missed) main.append(h("div", { class: "mine-was" }, h("small", { text: m.q }), h("p", { text: m.options.find((o) => o.ok).text })));
       return;
@@ -156,19 +158,19 @@
       claude("Have Claude check it", `I explained "${e.title}" in my own words. Tell me what I got right, what's off, and one question to push me further:\n\n${r.text}`)));
   }
 
-  const keyNow = () => decodeURIComponent((location.pathname.match(/^\/parli\/([^/]+)/) || [])[1] || "");
+  const keyNow = () => decodeURIComponent((location.pathname.match(/^\/heygrok\/([^/]+)/i) || [])[1] || "");
   function render(stay) {
     if (S.stop) { S.stop(); S.stop = null; }
     const main = $("#main"), back = $("#back"), key = keyNow(); main.textContent = "";
     const e = S.data.entries.find((x) => x.key === key), mixed = key === "quiz" && S.quiz && S.quiz.key === null;
-    if (key && !e && !mixed) history.replaceState(null, "", "/parli");
-    const inner = !!(e || mixed); back.textContent = inner ? "← Parli" : "← Oggi"; back.href = inner ? "/parli" : "/";
-    back.onclick = inner ? (ev) => { ev.preventDefault(); go("/parli"); } : null;
-    document.title = (e ? e.title + " · " : "") + "Parli · Oggi";
+    if (key && !e && !mixed) history.replaceState(null, "", BASE);
+    const inner = !!(e || mixed); back.textContent = inner ? "← HeyGrok" : "← Oggi"; back.href = inner ? BASE : "/";
+    back.onclick = inner ? (ev) => { ev.preventDefault(); go(BASE); } : null;
+    document.title = (e ? e.title + " · " : "") + "HeyGrok · Oggi";
     if (e) onePage(main, e); else if (mixed) quizRun(main, null); else listPage(main);
     if (!stay && !inner) window.scrollTo(0, 0);
   }
-  function go(url) { history.pushState(null, "", url); S.tab = null; if (url !== "/parli/quiz") S.quiz = null; render(); window.scrollTo(0, 0); }
+  function go(url) { history.pushState(null, "", url); S.tab = null; if (url !== BASE + "/quiz") S.quiz = null; render(); window.scrollTo(0, 0); }
   async function load(fresh) {
     try { S.data = await api("GET", "/api/parli" + (fresh ? "?fresh=1" : "")); render(); }
     catch (e) { if (e.message === "signin") return; const m = $("#main"); m.textContent = ""; m.append(h("p", { class: "empty", text: "I couldn't reach Notion just now." }), h("button", { class: "btn", type: "button", text: "Try again", onclick: () => load(true) })); }

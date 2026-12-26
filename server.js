@@ -873,7 +873,7 @@ app.get(["/libri", "/libri/", "/libri/:id"], (req, res) => {
   res.sendFile(path.join(__dirname, "public", "libri.html"));
 });
 
-// ---------- /parli (Curious Conversations) ----------
+// ---------- /HeyGrok, was /parli (Curious Conversations) ----------
 // Eric's talks with Grok, read live from one Notion page, with a picture, a quiz and his own reflections on each.
 const isTalk = (s) => /^[a-z0-9-]{1,90}$/.test(String(s || ""));
 app.get("/api/parli", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await parli.list(req.query.fresh === "1")); }));
@@ -895,9 +895,11 @@ app.post("/api/parli/:key/quiz", requireAuth, wrap(async (req, res) => {
   if (!isTalk(req.params.key) || !Number.isFinite(pct) || pct < 0 || pct > 100) throw bad("pct");
   res.json(await parli.saveQuiz(req.params.key, localDate(req), pct));
 }));
-app.get(["/parli", "/parli/", "/parli/:key"], (req, res) => {
+// Renamed from /parli on 26 Dec 2026; old links still land on the right conversation.
+app.get(["/parli", "/parli/", "/parli/:key"], (req, res) => res.redirect(301, "/HeyGrok" + (req.params.key ? "/" + encodeURIComponent(req.params.key) : "")));
+app.get(["/HeyGrok", "/HeyGrok/", "/HeyGrok/:key"], (req, res) => {
   res.set("Cache-Control", "no-cache");
-  res.sendFile(path.join(__dirname, "public", "parli.html"));
+  res.sendFile(path.join(__dirname, "public", "heygrok.html"));
 });
 
 // ---------- /fit (London) ----------

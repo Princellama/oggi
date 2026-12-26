@@ -1,0 +1,82 @@
+/* /HeyGrok — the Curious Conversations page in a night-sky look: deep space, stars, glowing lines,
+   red, gold, purple and electric-blue accents, and a car whose red light bar talks.
+   Loads after parli.css and theme.css, and always shows dark. */
+body.hg {
+  --bg: #07060d; --wash: #0f0d1c; --card: rgba(22, 19, 40, .78);
+  --ink: #f2efff; --soft: #c3bedc; --grey: #8f89ad; --hair: rgba(255, 255, 255, .12); --edge: rgba(255, 255, 255, .14);
+  --clay: #ef3b3b; --clay-h: #ff5a5a;
+  --red: #ef3b3b; --gold: #f6c343; --purple: #9b6bff; --blue: #3cc8ff; --green: #3ee08f;
+  --dk-bg-FFFFFF: rgba(22, 19, 40, .78); --dk-bg-EFEEE9: rgba(255, 255, 255, .06);
+  --dk-bg-EEF5EF: rgba(62, 224, 143, .12); --dk-bg-FBEFEA: rgba(239, 59, 59, .14); --dk-bg-3F7D4E: #3ee08f;
+  --dk-line-3F7D4E: #3ee08f; --dk-fg-3F7D4E: #3ee08f; --dk-fg-FFFFFF: #07060d; --dk-fg-C9C8BF: rgba(255, 255, 255, .3);
+  --hg-h: "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", Impact, sans-serif;
+  background: var(--bg); color: var(--ink); overflow-x: clip;
+}
+#hg-sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+.hg-nebula { position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background: radial-gradient(60vw 40vw at 15% 10%, rgba(155, 107, 255, .16), transparent 70%), radial-gradient(50vw 40vw at 90% 35%, rgba(60, 200, 255, .10), transparent 70%), radial-gradient(60vw 50vw at 50% 100%, rgba(239, 59, 59, .12), transparent 70%); }
+body.hg > header, body.hg > main, body.hg > .co-toast { position: relative; z-index: 1; }
+body.hg .theme-btn { display: none; }
+
+/* header: glass, with a thin red light running along its bottom edge */
+body.hg .co-top { background: rgba(7, 6, 13, .72); border-bottom: 1px solid var(--hair); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); position: sticky; }
+body.hg .co-top::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: linear-gradient(90deg, transparent, var(--red) 45%, #ffd0d0 50%, var(--red) 55%, transparent) no-repeat; background-size: 30% 100%; animation: hg-run 3.2s ease-in-out infinite alternate; }
+@keyframes hg-run { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+body.hg .li-brand { font: 600 18px/1 var(--hg-h); letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+body.hg .co-back { color: var(--soft); }
+body.hg .co-main { padding-top: 18px; padding-bottom: 60px; }
+
+/* the main page's hero: title, the car, and what it says */
+.hg-hero { margin: 0 0 30px; }
+.hg-eyebrow { display: inline-block; font: 600 12.5px/1 var(--sans); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); border: 1px solid currentColor; border-radius: 99px; padding: 5px 11px; margin: 4px 0 12px; }
+.hg-title { margin: 0; font: 700 clamp(46px, 13vw, 84px)/.95 var(--hg-h); letter-spacing: .01em; text-transform: uppercase; }
+.hg-title b { font-weight: 700; background: linear-gradient(90deg, #fff, #ffd6d6 40%, var(--red)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hg-stage { margin: 14px -8px 0; }
+.hg-car { display: block; width: 100%; height: auto; overflow: visible; }
+.hg-lane { stroke-dasharray: 10 22; animation: hg-drive .9s linear infinite; }
+@keyframes hg-drive { to { stroke-dashoffset: -32; } }
+.hg-voice { margin-top: 6px; padding: 16px 18px 14px; border: 1px solid var(--hair); border-radius: 18px; background: var(--card); backdrop-filter: blur(4px); box-shadow: 0 0 30px rgba(239, 59, 59, .12); }
+.hg-line { margin: 0 0 12px; min-height: 3.1em; font: 500 19px/1.5 var(--sans); color: var(--ink); }
+.hg-line span { opacity: .12; transition: opacity .25s, text-shadow .25s; }
+.hg-line span.on { opacity: 1; text-shadow: 0 0 14px rgba(239, 59, 59, .35); }
+.hg-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
+.hg-btn { min-height: 40px; padding: 8px 15px; border-radius: 99px; border: 1px solid var(--hair); background: rgba(255, 255, 255, .06); color: var(--ink); font-size: 14px; font-weight: 600; transition: background .2s, border-color .2s; }
+.hg-btn:hover { background: rgba(255, 255, 255, .14); }
+.hg-btn[aria-pressed="true"] { background: linear-gradient(90deg, var(--red), #b3121f); border-color: transparent; box-shadow: 0 0 20px rgba(239, 59, 59, .45); }
+
+/* the list of conversations: glowing glass cards */
+body.hg .pa-row h2 { font: 600 26px/1.1 var(--hg-h); letter-spacing: .02em; text-transform: uppercase; color: var(--ink); }
+body.hg .btn { border-radius: 99px; background: linear-gradient(90deg, var(--red), #b3121f); border-color: transparent; color: #fff; box-shadow: 0 0 22px rgba(239, 59, 59, .4); }
+body.hg .btn:hover { background: linear-gradient(90deg, #ff5a5a, var(--red)); }
+body.hg .talk { background: var(--card); border-color: var(--hair); border-radius: 18px; backdrop-filter: blur(4px); transition: transform .25s, box-shadow .25s, border-color .25s; }
+body.hg .talk:hover, body.hg .talk:focus-visible { transform: translateY(-2px); border-color: rgba(255, 255, 255, .28); box-shadow: 0 14px 40px rgba(0, 0, 0, .5), 0 0 30px rgba(155, 107, 255, .28); }
+body.hg .talk:nth-child(4n+2):hover { box-shadow: 0 14px 40px rgba(0, 0, 0, .5), 0 0 30px rgba(60, 200, 255, .26); }
+body.hg .talk:nth-child(4n+3):hover { box-shadow: 0 14px 40px rgba(0, 0, 0, .5), 0 0 30px rgba(239, 59, 59, .26); }
+body.hg .talk:nth-child(4n+4):hover { box-shadow: 0 14px 40px rgba(0, 0, 0, .5), 0 0 30px rgba(246, 195, 67, .24); }
+body.hg .talk .thumb { background: #05040a; }
+body.hg .talk .thumb b { color: var(--gold); font-family: var(--hg-h); }
+body.hg .talk .t { font: 600 19px/1.2 var(--hg-h); letter-spacing: .02em; }
+
+/* one conversation */
+body.hg h1.one { font: 700 clamp(32px, 8vw, 46px)/1.02 var(--hg-h); letter-spacing: .01em; text-transform: uppercase; color: var(--ink); }
+body.hg .big { color: var(--soft); }
+body.hg .tabs { background: rgba(255, 255, 255, .06); border: 1px solid var(--hair); }
+body.hg .tabs button { color: var(--soft); }
+body.hg .tabs button[aria-pressed="true"] { background: linear-gradient(90deg, var(--red), #b3121f); color: #fff; box-shadow: 0 0 16px rgba(239, 59, 59, .4); }
+body.hg .pic, body.hg .media img, body.hg .media canvas { background: #05040a; border: 1px solid var(--hair); }
+body.hg .part h3, body.hg .holes h2, body.hg .holes h3 { font-family: var(--hg-h); letter-spacing: .02em; }
+body.hg .part h3 { color: var(--blue); text-transform: uppercase; font-size: 16px; }
+body.hg .said p { color: var(--gold); }
+body.hg .fixes, body.hg .co-card, body.hg .qz { background: var(--card); border-color: var(--hair); border-radius: 18px; backdrop-filter: blur(4px); }
+body.hg .holes h2 { text-transform: uppercase; color: var(--purple); }
+body.hg .opts button { background: rgba(255, 255, 255, .04); }
+body.hg .dots i.c { background: var(--gold); }
+body.hg .co-field { background: rgba(255, 255, 255, .05); color: var(--ink); }
+body.hg .co-toast { background: var(--ink); color: #07060d; position: fixed; }
+body.hg .textlink { color: var(--blue); text-decoration-color: rgba(60, 200, 255, .4); }
+body.hg .pa a:focus-visible, body.hg .pa button:focus-visible { outline-color: var(--gold); }
+
+@media (prefers-reduced-motion: reduce) {
+  body.hg .co-top::after, .hg-lane { animation: none; }
+  .hg-line span { transition: none; }
+}
