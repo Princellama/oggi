@@ -700,6 +700,15 @@ app.get("/flown", (req, res) => {
   res.sendFile(path.join(__dirname, "public", "flown.html"));
 });
 
+// ---------- /meow ----------
+// The day calendar where Meow stacks the open items. It reads /api/brief and closes items through
+// PATCH /api/item/:id like the rest of Oggi; the plan for the day stays on the device.
+app.get(["/meow", "/meow/"], (req, res) => {
+  if (!authed(req)) return res.redirect("/");
+  res.set("Cache-Control", "no-cache");
+  res.sendFile(path.join(__dirname, "public", "meow.html"));
+});
+
 // ---------- /coin ----------
 // Eric's credit cards, payments, spending by category and reimbursements, with Covey as the coach.
 // Claude writes cards and spending from statements; the page edits reimbursements only.

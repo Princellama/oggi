@@ -88,6 +88,17 @@ Conversations worth keeping, added 24 Dec 2026 as Parli, renamed **HeyGrok** on 
 - **Rabbit holes** (added 25 Dec 2026) close each conversation, on every tab but hidden while a quiz is running. From the row's **Rabbit holes** column, JSON `[{title, hook, try}]`: about four concrete stories or experiments that go deeper, each with something to try and a link that opens a Claude chat on it. Claude writes them, facts checked.
 - No conversation text goes in this repo; demo notes are invented (`parli-demo.js`).
 
+## Meow (/meow)
+
+Eric's day calendar, added 26 Dec 2026: a playful cousin of SKY where **Meow** (the cat robot from MyDuet) picks up the day's items as blocks and stacks them on a 6 AM to 10 PM calendar. Same sign-in; **Meow** in the bottom nav, before Coach.
+
+- **Blocks** are SKY's open items (not waiting, not handed off, not already decided, children folded into their parent), with SKY's own minutes and difficulty, rounded up to a quarter hour. The pile starts with the **top eight**; **+ more** brings four at a time. Area buttons choose which kinds are in play. Calendar events and open FLOWN blocks are fixed, striped blocks.
+- **Checking a block off** (its circle, or Done) sends a meteor or a small starfighter, leaves a see-through block behind, and **closes the item** (`PATCH /api/item/:id`, Status Closed). Bringing it back or Undo opens it again. If Oggi can't save it, the block comes back and Meow says so.
+- **Meow guides**: *Land the day* (breathe, energy, the one thing, a when-then plan, an answer for what gets in the way; energy picks the order and the line is added to the day's **Intentions**), *Land on a block* (clear the deck, breathe, first two minutes, then the timer), *How did that go?* when a block's timer ends (done, more time, stuck), and *Wind down* (what went well, what waits, tomorrow's first move; checked items get the decision **Tomorrow** and the lines go in the day's **Log**). One suggestion at a time sits under the timer.
+- **Timer**: Pomodoro and others, a Meow trick each time it ends. **Recharge** blocks: intentions, breathe, stretch, look back. **Scene**: galaxy, a day sky that follows the real sun, ocean. **Lock**, **Undo**, drag to rearrange, PNG, and Google Calendar links or one .ics file.
+- The plan (where each block sits, locks, when-then lines) lives in localStorage `meowday-plan` for today only, so it does **not** follow Eric between phone and computer. Look and timer choices are in `meowday`.
+- Files: `public/meow.html`, `meow.css`, `meow-app.js`. `/meow?test` exposes `window.__m` for tests. Reduced motion places blocks without the show.
+
 ## Feeding (/feeding)
 
 The Nov 11 SCE lunch for 70 at Kingdom Hall C (added 6 Nov 2026), same sign-in. Tabs: **Dishes** (each cook's dish, status Not confirmed → Confirmed → Cooking → Dropped off, six check-ins, amount, needs from us, notes; add a dish), **Supplies** (Costco / Borrow / Have it / Cooks bring, filters, in-hand and returned checkboxes), **Timeline** (before, the day, after; fixed times in red) and **Notes** (cooks, venue, money). Everything is one Notion table, **Feeding** (`2cd7738e-1ecb-4904-a54c-58962864d29d`, under Second Brain / Medicare Marketing), one row per dish, supply, step or note (Kind). The page re-reads it every minute, so Claude's edits show up.
