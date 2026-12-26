@@ -26,36 +26,61 @@
     size(); tick();
   }
 
-  // ---------- the car, drawn here (an original sleek electric car, seen from the front) ----------
+  // ---------- the car, drawn here: an original low hypercar seen from the front ----------
+  // A big glass canopy, fenders that rise to sharp peaks, thin blue-white light blades that run down
+  // each fender and sweep in toward the nose, a dark sculpted nose, and two deep lower intakes.
+  // The red light bar sits in a slot across the nose, under the light blades.
   const N = 16; // segments in the light bar
+  let carN = 0;
   function car() {
+    const id = "hgc" + (++carN) + "-", u = (k) => `url(#${id}${k})`;
     const defs = sv("defs", {},
-      sv("linearGradient", { id: "hgBody", x1: "0", y1: "0", x2: "0", y2: "1" }, sv("stop", { offset: "0", "stop-color": "#2a2740" }), sv("stop", { offset: ".55", "stop-color": "#121019" }), sv("stop", { offset: "1", "stop-color": "#07060d" })),
-      sv("linearGradient", { id: "hgGlass", x1: "0", y1: "0", x2: "0", y2: "1" }, sv("stop", { offset: "0", "stop-color": "#3cc8ff", "stop-opacity": ".28" }), sv("stop", { offset: ".5", "stop-color": "#9b6bff", "stop-opacity": ".16" }), sv("stop", { offset: "1", "stop-color": "#07060d", "stop-opacity": ".9" })),
-      sv("linearGradient", { id: "hgRoad", x1: "0", y1: "0", x2: "0", y2: "1" }, sv("stop", { offset: "0", "stop-color": "#9b6bff", "stop-opacity": ".0" }), sv("stop", { offset: "1", "stop-color": "#9b6bff", "stop-opacity": ".55" })),
-      sv("radialGradient", { id: "hgPool", cx: ".5", cy: ".5", r: ".5" }, sv("stop", { offset: "0", "stop-color": "#ef3b3b", "stop-opacity": ".75" }), sv("stop", { offset: "1", "stop-color": "#ef3b3b", "stop-opacity": "0" })),
-      sv("filter", { id: "hgGlow", x: "-50%", y: "-200%", width: "200%", height: "500%" }, sv("feGaussianBlur", { stdDeviation: "5", result: "b" }), sv("feMerge", {}, sv("feMergeNode", { in: "b" }), sv("feMergeNode", { in: "SourceGraphic" }))));
-    const s = sv("svg", { viewBox: "0 0 600 300", class: "hg-car", role: "img", "aria-label": "A sleek car at night with a red light bar sweeping across its nose" }, defs);
+      sv("linearGradient", { id: id + "body", x1: "0", y1: "0", x2: "0", y2: "1" }, sv("stop", { offset: "0", "stop-color": "#3a3850" }), sv("stop", { offset: ".35", "stop-color": "#1b1a26" }), sv("stop", { offset: "1", "stop-color": "#060509" })),
+      sv("linearGradient", { id: id + "glass", x1: "0", y1: "0", x2: "0", y2: "1" }, sv("stop", { offset: "0", "stop-color": "#5d6b8c", "stop-opacity": ".55" }), sv("stop", { offset: ".45", "stop-color": "#1a1d2c", "stop-opacity": ".95" }), sv("stop", { offset: "1", "stop-color": "#07060d" })),
+      sv("linearGradient", { id: id + "road", x1: "0", y1: "0", x2: "0", y2: "1" }, sv("stop", { offset: "0", "stop-color": "#9b6bff", "stop-opacity": "0" }), sv("stop", { offset: "1", "stop-color": "#9b6bff", "stop-opacity": ".55" })),
+      sv("radialGradient", { id: id + "pool", cx: ".5", cy: ".5", r: ".5" }, sv("stop", { offset: "0", "stop-color": "#ef3b3b", "stop-opacity": ".75" }), sv("stop", { offset: "1", "stop-color": "#ef3b3b", "stop-opacity": "0" })),
+      sv("pattern", { id: id + "weave", width: "6", height: "6", patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" }, sv("rect", { width: "6", height: "6", fill: "#121119" }), sv("rect", { width: "3", height: "3", fill: "#1c1b27" }), sv("rect", { x: "3", y: "3", width: "3", height: "3", fill: "#1c1b27" })),
+      sv("filter", { id: id + "glow", x: "-50%", y: "-200%", width: "200%", height: "500%" }, sv("feGaussianBlur", { stdDeviation: "4", result: "b" }), sv("feMerge", {}, sv("feMergeNode", { in: "b" }), sv("feMergeNode", { in: "SourceGraphic" }))));
+    const s = sv("svg", { viewBox: "0 0 600 300", class: "hg-car", role: "img", "aria-label": "A low futuristic car at night, with blue-white light blades and a red light bar sweeping across its nose" }, defs);
     // the road: a horizon glow, lines running to it, and lane dashes rushing toward you
-    s.append(sv("rect", { x: "0", y: "150", width: "600", height: "150", fill: "url(#hgRoad)", opacity: ".35" }));
-    s.append(sv("line", { x1: "0", y1: "150", x2: "600", y2: "150", stroke: "#9b6bff", "stroke-width": "1.5", opacity: ".8", filter: "url(#hgGlow)" }));
+    s.append(sv("rect", { x: "0", y: "150", width: "600", height: "150", fill: u("road"), opacity: ".35" }));
+    s.append(sv("line", { x1: "0", y1: "150", x2: "600", y2: "150", stroke: "#9b6bff", "stroke-width": "1.5", opacity: ".8", filter: u("glow") }));
     for (const [x1, x2] of [[300, -260], [300, 860], [300, 60], [300, 540]]) s.append(sv("line", { x1, y1: "150", x2, y2: "300", stroke: x2 < 0 || x2 > 600 ? "#3cc8ff" : "#9b6bff", "stroke-width": "1.2", opacity: ".45" }));
     const lane = sv("line", { x1: "300", y1: "150", x2: "300", y2: "300", class: "hg-lane", stroke: "#f6c343", "stroke-width": "3", opacity: ".55" });
     s.append(lane);
-    const pool = sv("ellipse", { cx: "300", cy: "268", rx: "210", ry: "22", fill: "url(#hgPool)", opacity: ".2" });
-    s.append(sv("ellipse", { cx: "300", cy: "262", rx: "250", ry: "14", fill: "#000", opacity: ".7" }), pool);
-    // body: wheels, lower body, hood, glass, roof
-    s.append(sv("rect", { x: "92", y: "212", width: "62", height: "50", rx: "10", fill: "#050409" }), sv("rect", { x: "446", y: "212", width: "62", height: "50", rx: "10", fill: "#050409" }));
-    s.append(sv("path", { d: "M70 236 C66 206 74 178 104 164 L180 140 L420 140 L496 164 C526 178 534 206 530 236 C470 248 130 248 70 236 Z", fill: "url(#hgBody)", stroke: "#9b6bff", "stroke-opacity": ".55", "stroke-width": "1.4" }));
-    s.append(sv("path", { d: "M182 141 L214 82 C220 72 230 68 244 68 L356 68 C370 68 380 72 386 82 L418 141 Z", fill: "url(#hgGlass)", stroke: "#3cc8ff", "stroke-opacity": ".55", "stroke-width": "1.2" }));
-    s.append(sv("path", { d: "M228 70 C262 62 338 62 372 70", fill: "none", stroke: "#f2efff", "stroke-opacity": ".35", "stroke-width": "1.2" }));
-    // a thin light strip across the brow, and the hood line
-    s.append(sv("path", { d: "M112 168 C200 156 400 156 488 168", fill: "none", stroke: "#3cc8ff", "stroke-width": "2.2", opacity: ".8", filter: "url(#hgGlow)" }));
-    s.append(sv("path", { d: "M182 141 C240 150 360 150 418 141", fill: "none", stroke: "#f2efff", "stroke-opacity": ".12", "stroke-width": "1" }));
+    const pool = sv("ellipse", { cx: "300", cy: "272", rx: "220", ry: "20", fill: u("pool"), opacity: ".2" });
+    s.append(sv("ellipse", { cx: "300", cy: "268", rx: "262", ry: "13", fill: "#000", opacity: ".75" }), pool);
+    // tyres, just showing under the body
+    s.append(sv("rect", { x: "58", y: "222", width: "48", height: "46", rx: "9", fill: "#040307" }), sv("rect", { x: "494", y: "222", width: "48", height: "46", rx: "9", fill: "#040307" }));
+    // the body: wide and low, fenders peaking high on each side, dipping to the canopy and down to the nose
+    const body = "M52 252 C46 214 54 168 78 134 C92 112 112 98 132 96 C146 95 156 104 166 118 C176 132 186 140 204 142 L396 142 C414 140 424 132 434 118 C444 104 454 95 468 96 C488 98 508 112 522 134 C546 168 554 214 548 252 C420 262 180 262 52 252 Z";
+    s.append(sv("path", { d: body, fill: u("body"), stroke: "#9b6bff", "stroke-opacity": ".5", "stroke-width": "1.3" }));
+    // the canopy: one big dark bubble of glass, with a soft highlight along its top
+    s.append(sv("path", { d: "M164 144 C170 108 206 84 300 82 C394 84 430 108 436 144 Z", fill: u("glass"), stroke: "#3cc8ff", "stroke-opacity": ".35", "stroke-width": "1.1" }));
+    s.append(sv("path", { d: "M206 104 C240 90 360 90 394 104", fill: "none", stroke: "#f2efff", "stroke-opacity": ".3", "stroke-width": "1.4" }));
+    // the nose: a woven dark panel that comes to a soft point in the middle
+    s.append(sv("path", { d: "M150 168 C200 160 250 158 300 162 C350 158 400 160 450 168 L420 204 C380 210 340 214 300 222 C260 214 220 210 180 204 Z", fill: u("weave"), stroke: "#2f2d40", "stroke-width": "1" }));
+    s.append(sv("path", { d: "M204 144 C240 152 280 158 300 162 C320 158 360 152 396 144", fill: "none", stroke: "#f2efff", "stroke-opacity": ".14", "stroke-width": "1.2" }));
+    s.append(sv("path", { d: "M70 250 C200 258 400 258 530 250", fill: "none", stroke: "#3cc8ff", "stroke-opacity": ".25", "stroke-width": "1.2" }));
+    s.append(sv("path", { d: "M300 162 L300 214", stroke: "#f2efff", "stroke-opacity": ".07", "stroke-width": "1" }));
+    // fender shoulders catching light
+    s.append(sv("path", { d: "M84 138 C100 112 118 100 134 100", fill: "none", stroke: "#f2efff", "stroke-opacity": ".22", "stroke-width": "1.5" }), sv("path", { d: "M516 138 C500 112 482 100 466 100", fill: "none", stroke: "#f2efff", "stroke-opacity": ".22", "stroke-width": "1.5" }));
+    // the light blades: down the inside of each fender, then sweeping in along the nose
+    const blades = sv("g", { filter: u("glow"), class: "hg-blades" });
+    blades.append(sv("path", { d: "M118 122 C114 150 116 176 130 196 L214 214", fill: "none", stroke: "#e6f6ff", "stroke-width": "3", "stroke-linecap": "round" }));
+    blades.append(sv("path", { d: "M482 122 C486 150 484 176 470 196 L386 214", fill: "none", stroke: "#e6f6ff", "stroke-width": "3", "stroke-linecap": "round" }));
+    blades.append(sv("path", { d: "M124 128 C121 152 123 174 135 191", fill: "none", stroke: "#3cc8ff", "stroke-width": "1.4", opacity: ".8" }), sv("path", { d: "M476 128 C479 152 477 174 465 191", fill: "none", stroke: "#3cc8ff", "stroke-width": "1.4", opacity: ".8" }));
+    s.append(blades);
+    // the lower intakes: two deep openings with slats, split by a centre pillar
+    for (const x of [82, 318]) {
+      s.append(sv("path", { d: `M${x} 236 L${x + 200} 236 L${x + 196} 258 L${x + 6} 258 Z`, fill: "#030205", stroke: "#2a2838", "stroke-width": "1.2" }));
+      for (let k = 1; k < 4; k++) s.append(sv("line", { x1: String(x + 8), y1: String(236 + k * 5.5), x2: String(x + 192), y2: String(236 + k * 5.5), stroke: "#1d1b28", "stroke-width": "1.2" }));
+    }
+    s.append(sv("path", { d: "M282 236 L318 236 L314 258 L286 258 Z", fill: "#15141d" }));
     // the light bar slot and its segments
-    s.append(sv("rect", { x: "178", y: "190", width: "244", height: "22", rx: "11", fill: "#020203", stroke: "#2a2740", "stroke-width": "1.5" }));
-    const g = sv("g", { filter: "url(#hgGlow)" }), segs = [];
-    for (let i = 0; i < N; i++) { const r = sv("rect", { x: String(186 + i * 14.4), y: "195", width: "11", height: "12", rx: "2.5", fill: "#ef3b3b", opacity: ".08" }); segs.push(r); g.append(r); }
+    s.append(sv("rect", { x: "196", y: "220", width: "208", height: "13", rx: "6.5", fill: "#020203", stroke: "#2a2740", "stroke-width": "1.2" }));
+    const g = sv("g", { filter: u("glow") }), segs = [];
+    for (let i = 0; i < N; i++) { const r = sv("rect", { x: String(201.5 + i * 12.4), y: "223", width: "9.4", height: "7", rx: "2", fill: "#ef3b3b", opacity: ".08" }); segs.push(r); g.append(r); }
     s.append(g);
     return { el: s, segs, pool, lane };
   }
@@ -155,6 +180,62 @@
     document.addEventListener("visibilitychange", vis);
     return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(timer); document.removeEventListener("visibilitychange", vis); if (canTalk) { speechSynthesis.removeEventListener("voiceschanged", fill); speechSynthesis.cancel(); } };
   }
-  window.HeyGrokVoice = { mount, sky };
+  // ---------- a moving thumbnail for a talk with no picture yet: rings in its realm's colour round its first letter ----------
+  function orbit(cv, letter, hue) {
+    let raf = 0, on = true, t0 = 0, seen = true, last = -1;
+    const io = window.IntersectionObserver ? new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && on && !raf) raf = requestAnimationFrame(tick); }) : null;
+    function draw(t) {
+      const r = Math.min(2, window.devicePixelRatio || 1), w = cv.clientWidth || 260, h = cv.clientHeight || 260;
+      if (cv.width !== Math.round(w * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); }
+      const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, w, h);
+      const cx = w / 2, cy = h / 2, R = Math.min(w, h) * .36;
+      for (let k = 0; k < 3; k++) {
+        const tilt = k * Math.PI / 3 + t * .15, a = t * (0.9 + k * .35) + k * 2;
+        g.save(); g.translate(cx, cy); g.rotate(tilt);
+        g.strokeStyle = hue; g.globalAlpha = .35; g.lineWidth = 1.2; g.beginPath(); g.ellipse(0, 0, R, R * .36, 0, 0, 7); g.stroke();
+        g.globalAlpha = 1; g.fillStyle = k === 1 ? "#ffffff" : hue; g.shadowColor = hue; g.shadowBlur = 12;
+        g.beginPath(); g.arc(Math.cos(a) * R, Math.sin(a) * R * .36, 3.6, 0, 7); g.fill(); g.restore();
+      }
+      g.shadowColor = hue; g.shadowBlur = 24; g.fillStyle = "#f2efff"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.font = `700 ${Math.round(R * .9)}px "sans-serif-condensed", "Roboto Condensed", "Arial Narrow", sans-serif`; g.fillText(letter, cx, cy + 2); g.shadowBlur = 0;
+    }
+    function tick(now) { raf = 0; if (!on) return; if (!t0) t0 = now; if (now - last > 40) { last = now; draw((now - t0) / 1000); } if (seen && !still()) raf = requestAnimationFrame(tick); }
+    if (io) io.observe(cv); raf = requestAnimationFrame(tick);
+    return () => { on = false; cancelAnimationFrame(raf); if (io) io.disconnect(); };
+  }
+
+  // ---------- the drive-off: the car squats, then races down a tunnel of stars into a portal in the talk's colour ----------
+  // launch(hue) resolves once the portal fills the screen, with finish() to fade it away over the opened talk.
+  function launch(hue) {
+    return new Promise((done) => {
+      if (still()) { done(() => {}); return; }
+      const ov = ht("div", { class: "hg-launch", "aria-hidden": "true" }), cv = ht("canvas", { class: "hg-warp" }), c = car(), flash = ht("div", { class: "hg-portal" });
+      ov.style.setProperty("--realm", hue); c.el.setAttribute("class", "hg-car hg-go");
+      c.segs.forEach((r) => { r.setAttribute("opacity", "1"); r.setAttribute("fill", hue); });
+      ov.append(cv, flash, c.el); document.body.append(ov);
+      const g = cv.getContext("2d"), d = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = innerWidth * d; cv.height = innerHeight * d;
+      const W = cv.width, H = cv.height, cx = W / 2, cy = H * .42;
+      const stars = Array.from({ length: 260 }, () => ({ a: Math.random() * 6.283, z: Math.random() * .9 + .1, c: Math.random() < .35 ? hue : "#ffffff" }));
+      let t0 = 0, raf = 0, sent = false;
+      function frame(now) {
+        if (!t0) t0 = now; const t = now - t0, sp = t < 180 ? 0.0002 : Math.min(.0035, .0002 + (t - 180) * .000006);
+        g.fillStyle = "rgba(7,6,13,.35)"; g.fillRect(0, 0, W, H);
+        for (const s of stars) {
+          const z0 = s.z; s.z -= sp * 16; if (s.z <= .02) { s.z = 1; s.a = Math.random() * 6.283; continue; }
+          const k = Math.max(W, H) * .06, p0 = k / z0, p1 = k / s.z;
+          g.strokeStyle = s.c; g.globalAlpha = Math.min(1, (1 - s.z) * 1.4); g.lineWidth = d * (1.4 - s.z);
+          g.beginPath(); g.moveTo(cx + Math.cos(s.a) * p0, cy + Math.sin(s.a) * p0); g.lineTo(cx + Math.cos(s.a) * p1, cy + Math.sin(s.a) * p1); g.stroke();
+        }
+        g.globalAlpha = 1;
+        if (t > 1300 && !sent) { sent = true; done(finish); }
+        if (t < 2400) raf = requestAnimationFrame(frame);
+      }
+      function finish() { ov.classList.add("out"); setTimeout(() => { cancelAnimationFrame(raf); ov.remove(); }, 520); }
+      raf = requestAnimationFrame(frame);
+      setTimeout(() => { if (!sent) { sent = true; done(finish); } }, 1700); // in case frames stall
+    });
+  }
+  window.HeyGrokVoice = { mount, sky, orbit, launch };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sky); else sky();
 })();

@@ -153,5 +153,25 @@
       return () => { cancelAnimationFrame(raf); un(); };
     },
   };
+  // ---------- moving thumbnails for the HeyGrok carousel: each one acts out its idea on a loop ----------
+  // loop(cv) -> stop(). Draws about 24 times a second, only while the card is on screen, and holds still for reduced motion.
+  function loop(cv, draw) {
+    let raf = 0, on = true, t0 = 0, last = -1, seen = true;
+    const io = window.IntersectionObserver ? new IntersectionObserver(([e]) => { seen = e.isIntersecting; if (seen && on && !raf) raf = requestAnimationFrame(tick); }) : null;
+    function tick(now) {
+      raf = 0; if (!on) return; if (!t0) t0 = now;
+      if (now - last > 40) { last = now; draw((now - t0) / 1000); }
+      if (seen && !still()) raf = requestAnimationFrame(tick);
+    }
+    if (io) io.observe(cv); raf = requestAnimationFrame(tick);
+    return () => { on = false; cancelAnimationFrame(raf); if (io) io.disconnect(); };
+  }
+  // primes: the zeros go in one by one and the curve climbs onto the staircase, then it starts over
+  primes.loop = (cv) => loop(cv, (t) => { const c = t % 8; drawPrimes(cv, Math.max(1, Math.min(30, Math.round(c / 6 * 30))), false, true); });
+  // atom: each dot is one place the electron was found; the cloud fills in, then clears
+  const cloud = (() => { const r = seeded(11); return Array.from({ length: 900 }, () => look(r)); })();
+  atom.loop = (cv) => loop(cv, (t) => { const n = Math.max(1, Math.floor(Math.min(1, (t % 9) / 7) * cloud.length)); drawAtom(cv, cloud.slice(0, n), cloud[n - 1], false, true); });
+  // entangle: a pair leaves the crystal undecided and is measured at the ends, always opposite
+  entangle.loop = (cv) => loop(cv, (t) => { const k = Math.floor(t / 2.6), p = Math.min(1, (t % 2.6) / 1.8), a = k % 2; drawPair(cv, Math.max(.05, p), p < 1 ? null : a, p < 1 ? null : 1 - a, [], false, true); });
   window.ParliPictures = { primes, atom, entangle };
 })();

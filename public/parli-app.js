@@ -24,7 +24,7 @@
     return r.json();
   }
   const BASE = "/HeyGrok";
-  const S = { voice: null, data: null, tab: null, quiz: null, stop: null, pull: null, drafts: {} };
+  const S = { stops: [], slide: 0, going: false, data: null, tab: null, quiz: null, stop: null, pull: null, drafts: {} };
   const pics = window.ParliPictures || {};
   const claude = (text, prompt) => h("a", { class: "textlink", target: "_blank", rel: "noopener", href: "https://claude.ai/new?q=" + encodeURIComponent(prompt), text });
   const shuffle = (a) => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -46,23 +46,66 @@
     const newest = es.slice().sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")))[0];
     const lines = [{ text: `Hey Eric. I'm keeping ${es.length} conversation${es.length === 1 ? "" : "s"} for you.` }, ...shuffle(said).slice(0, 4)];
     if (newest) lines.splice(1, 0, { text: `Newest: ${newest.title}.` + (newest.big ? ` ${newest.big}` : "") });
-    lines.push({ text: "Pick one up below, or let me quiz you on everything." });
-    if (window.HeyGrokVoice) S.stop = window.HeyGrokVoice.mount(hero, { title: "HeyGrok", eyebrow: d.section, lines });
+    lines.push({ text: "Swipe through the cards below and pick a realm, or let me quiz you on everything." });
+    if (window.HeyGrokVoice) S.stops.push(window.HeyGrokVoice.mount(hero, { title: "HeyGrok", eyebrow: d.section, lines }));
     else hero.append(h("h1", { class: "pa-title", text: "HeyGrok" }));
     const all = es.flatMap((e) => e.quiz.map((q) => ({ q, key: e.key, title: e.title })));
     main.append(h("div", { class: "pa-row" }, h("h2", { text: d.section }), all.length ? h("button", { class: "btn", type: "button", text: "Quiz me on everything", onclick: () => { start(shuffle(all).slice(0, 10), null); S.quiz.all = all; go(BASE + "/quiz"); } }) : null));
     if (!es.length) main.append(h("p", { class: "empty", text: "Nothing saved yet. Add a heading to the Notion page and it shows up here." }));
-    const box = h("div", { class: "talks" }); main.append(box);
-    for (const e of es) {
-      const cv = pics[e.picture] ? h("canvas", { "aria-hidden": "true" }) : null;
-      box.append(h("a", { class: "talk", href: BASE + "/" + e.key, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); go(BASE + "/" + e.key); } },
-        h("span", { class: "thumb" }, cv || h("b", { "aria-hidden": "true", text: e.title.replace(/^(the|an?)\s+/i, "").slice(0, 1).toUpperCase() })),
-        h("span", { class: "in" }, h("span", { class: "t", text: e.title }), h("span", { class: "b", text: e.big || (e.parts[0] && e.parts[0].body[0] || { t: "" }).t.slice(0, 120) }),
-          h("span", { class: "m" }, e.date ? h("span", { text: day(e.date) }) : null, h("span", { text: e.quizBest != null ? `Quiz best ${e.quizBest}%` : e.quiz.length ? `${e.quiz.length} questions` : "No quiz yet" }), e.reflections.length ? h("span", { text: `Said back ${e.reflections.length}×` }) : null))));
-      if (cv) requestAnimationFrame(() => pics[e.picture].thumb(cv));
-    }
+    carousel(main, es);
     if (d.studyDown) main.append(h("p", { class: "empty", text: "The quizzes and pictures didn't load from Notion. The conversations did." }));
     main.append(h("p", { class: "pic-note" }, "New conversations show up here when they're added to ", h("a", { href: d.source, target: "_blank", rel: "noopener", text: "the Notion page" }), "."));
+  }
+
+  // Each conversation has its own realm colour, kept by its place in the list.
+  const REALMS = ["#9b6bff", "#3cc8ff", "#ef3b3b", "#f6c343", "#3ee08f", "#ff7ac8"];
+  const realm = (e) => REALMS[Math.max(0, S.data.entries.indexOf(e)) % REALMS.length];
+  const initial = (e) => e.title.replace(/^(the|an?)\s+/i, "").slice(0, 1).toUpperCase();
+  // The conversations as a carousel you swipe: each card's art moves (its GIF, its picture acting out the idea, or rings in its colour).
+  // Picking one sends the car off down a tunnel of stars into that conversation's realm.
+  function carousel(main, es) {
+    if (!es.length) return;
+    const V = window.HeyGrokVoice, track = h("div", { class: "hg-track", tabindex: "0", role: "list", "aria-label": "Conversations. Swipe, or use the arrow keys." });
+    const cards = es.map((e) => {
+      const hue = realm(e), media = e.media || [], gif = media.find((m) => m.gif), still = media.find((m) => !m.gif), pic = pics[e.picture];
+      let art;
+      if (gif) art = h("img", { src: gif.src, alt: "", loading: "lazy" });
+      else if (pic && pic.loop) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) S.stops.push(pic.loop(art)); }); }
+      else if (still) art = h("img", { src: still.src, alt: "", loading: "lazy", class: "kb" });
+      else if (V && V.orbit) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) S.stops.push(V.orbit(art, initial(e), hue)); }); }
+      else art = h("b", { text: initial(e) });
+      const card = h("a", { class: "hg-card", role: "listitem", href: BASE + "/" + e.key, style: `--hue:${hue}`, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); enter(e.key, hue); } },
+        h("span", { class: "hg-art" }, art),
+        h("span", { class: "hg-in" }, h("span", { class: "t", text: e.title }), h("span", { class: "b", text: e.big || (e.parts[0] && e.parts[0].body[0] || { t: "" }).t.slice(0, 140) }),
+          h("span", { class: "m" }, e.date ? h("span", { text: day(e.date) }) : null, h("span", { text: e.quizBest != null ? `Quiz best ${e.quizBest}%` : e.quiz.length ? `${e.quiz.length} questions` : "No quiz yet" }), e.reflections.length ? h("span", { text: `Said back ${e.reflections.length}×` }) : null),
+          h("span", { class: "go", text: "Drive in →" })));
+      track.append(card); return card;
+    });
+    const prev = h("button", { type: "button", "aria-label": "Previous conversation", text: "‹", onclick: () => to(S.slide - 1) });
+    const next = h("button", { type: "button", "aria-label": "Next conversation", text: "›", onclick: () => to(S.slide + 1) });
+    const count = h("span", { class: "hg-count", "aria-live": "polite" });
+    main.append(h("div", { class: "hg-carousel" }, track, h("div", { class: "hg-nav" }, prev, count, next)));
+    const flat = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    function to(i, now) { i = Math.max(0, Math.min(cards.length - 1, i)); const c = cards[i]; track.scrollTo({ left: c.offsetLeft - (track.clientWidth - c.offsetWidth) / 2, behavior: now || flat ? "auto" : "smooth" }); }
+    let raf = 0;
+    function shape() {
+      raf = 0; const mid = track.scrollLeft + track.clientWidth / 2; let best = 0, bd = Infinity;
+      cards.forEach((c, i) => {
+        const off = (c.offsetLeft + c.offsetWidth / 2 - mid) / (c.offsetWidth + 14), a = Math.min(Math.abs(off), 2);
+        if (Math.abs(off) < bd) { bd = Math.abs(off); best = i; }
+        if (!flat) { c.style.transform = `rotateY(${Math.max(-1, Math.min(1, off)) * -28}deg) scale(${1 - a * .12}) translateZ(${-a * 40}px)`; c.style.opacity = String(1 - a * .3); }
+      });
+      S.slide = best; count.textContent = `${best + 1} of ${cards.length}`; prev.disabled = best === 0; next.disabled = best === cards.length - 1;
+    }
+    track.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(shape); }, { passive: true });
+    track.addEventListener("keydown", (ev) => { if (ev.key === "ArrowRight") { ev.preventDefault(); to(S.slide + 1); } else if (ev.key === "ArrowLeft") { ev.preventDefault(); to(S.slide - 1); } });
+    addEventListener("resize", shape, { passive: true }); S.stops.push(() => removeEventListener("resize", shape));
+    requestAnimationFrame(() => { to(S.slide || 0, true); shape(); });
+  }
+  function enter(key, hue) {
+    const V = window.HeyGrokVoice, url = BASE + "/" + key;
+    if (!V || !V.launch || S.going) return go(url);
+    S.going = true; V.launch(hue).then((finish) => { S.going = false; go(url); finish(); });
   }
 
   function onePage(main, e) {
@@ -161,12 +204,14 @@
   const keyNow = () => decodeURIComponent((location.pathname.match(/^\/heygrok\/([^/]+)/i) || [])[1] || "");
   function render(stay) {
     if (S.stop) { S.stop(); S.stop = null; }
+    S.stops.splice(0).forEach((f) => { try { f(); } catch { /* already stopped */ } });
     const main = $("#main"), back = $("#back"), key = keyNow(); main.textContent = "";
     const e = S.data.entries.find((x) => x.key === key), mixed = key === "quiz" && S.quiz && S.quiz.key === null;
     if (key && !e && !mixed) history.replaceState(null, "", BASE);
     const inner = !!(e || mixed); back.textContent = inner ? "← HeyGrok" : "← Oggi"; back.href = inner ? BASE : "/";
     back.onclick = inner ? (ev) => { ev.preventDefault(); go(BASE); } : null;
     document.title = (e ? e.title + " · " : "") + "HeyGrok · Oggi";
+    document.body.classList.toggle("in-realm", !!e); if (e) document.body.style.setProperty("--realm", realm(e));
     if (e) onePage(main, e); else if (mixed) quizRun(main, null); else listPage(main);
     if (!stay && !inner) window.scrollTo(0, 0);
   }
