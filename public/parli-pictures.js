@@ -159,15 +159,16 @@
   // visible mass grows like an exponential disc, M(r) = 1 - (1 + r) e^-r; the halo adds v² = v0² (1 - atan(r/rc) rc/r).
   const vVis = (r) => Math.sqrt(Math.max(0, (1 - (1 + r) * Math.exp(-r)) / Math.max(r, .05)));
   const vHalo = (r) => Math.sqrt(Math.max(0, .26 * (1 - Math.atan(r / 1.6) * 1.6 / Math.max(r, .05))));
-  const vAll = (r) => Math.sqrt(vVis(r) ** 2 + vHalo(r) ** 2);
+  const vAll = (r, m = 1) => Math.sqrt(vVis(r) ** 2 + m * vHalo(r) ** 2);
   const RMAX = 9;
   const disc = (() => { const r = seeded(23); return Array.from({ length: 520 }, () => { const rad = Math.min(RMAX, -Math.log(r() * r() + 1e-6) * 1.15 + .15), arm = Math.floor(r() * 2); return { rad, a0: arm * Math.PI + rad * .62 + (r() - .5) * .9, s: r() }; }); })();
-  function drawGalaxy(cv, t, halo, small, curveTo) {
+  function drawGalaxy(cv, t, halo, small, curveTo) { // halo: how much unseen mass, 0 = none, 1 = what fits the measurements
+    halo = halo === true ? 1 : +halo || 0;
     const { g, w, h } = fit(cv), gh = small ? h : Math.round(h * .56), cx = w / 2, cy = gh / 2, k = Math.min(w, gh) / 2 / RMAX * (small ? 1.05 : .95);
-    if (halo) { const q = g.createRadialGradient(cx, cy, 0, cx, cy, RMAX * k * 1.15); q.addColorStop(0, "rgba(155,107,255,.30)"); q.addColorStop(.7, "rgba(155,107,255,.10)"); q.addColorStop(1, "rgba(155,107,255,0)"); g.fillStyle = q; g.beginPath(); g.arc(cx, cy, RMAX * k * 1.15, 0, 7); g.fill(); }
+    if (halo) { const q = g.createRadialGradient(cx, cy, 0, cx, cy, RMAX * k * 1.15), al = Math.min(1.3, halo); q.addColorStop(0, `rgba(155,107,255,${.3 * al})`); q.addColorStop(.7, `rgba(155,107,255,${.1 * al})`); q.addColorStop(1, "rgba(155,107,255,0)"); g.fillStyle = q; g.beginPath(); g.arc(cx, cy, RMAX * k * 1.15, 0, 7); g.fill(); }
     const core = g.createRadialGradient(cx, cy, 0, cx, cy, k * 2.2); core.addColorStop(0, "rgba(255,240,210,.95)"); core.addColorStop(1, "rgba(255,240,210,0)"); g.fillStyle = core; g.beginPath(); g.arc(cx, cy, k * 2.2, 0, 7); g.fill();
     for (const p of disc) {
-      const v = halo ? vAll(p.rad) : vVis(p.rad), ang = p.a0 + t * v / p.rad * 1.6, x = cx + Math.cos(ang) * p.rad * k, y = cy + Math.sin(ang) * p.rad * k * .62;
+      const v = vAll(p.rad, halo), ang = p.a0 + t * v / p.rad * 1.6, x = cx + Math.cos(ang) * p.rad * k, y = cy + Math.sin(ang) * p.rad * k * .62;
       g.fillStyle = p.s < .15 ? BLUE : p.s < .22 ? GOLD : PALE; g.globalAlpha = .35 + .6 * (1 - p.rad / RMAX); g.beginPath(); g.arc(x, y, small ? .9 : 1.3, 0, 7); g.fill();
     }
     g.globalAlpha = 1;
@@ -178,24 +179,25 @@
     g.fillStyle = DIM; g.textAlign = "left"; g.fillText("Orbit speed", 8, T - 12); g.textAlign = "right"; g.fillText("Distance from the centre →", R, h - 12);
     const line = (f, c, dash) => { g.strokeStyle = c; g.lineWidth = 2.2; g.setLineDash(dash || []); g.beginPath(); for (let i = 0; i <= N; i++) { const r = .05 + (upTo - .05) * i / N; i ? g.lineTo(px(r), py(f(r))) : g.moveTo(px(r), py(f(r))); } g.stroke(); g.setLineDash([]); };
     line(vVis, ROSE, [6, 5]);
-    if (halo) line(vAll, GOLD);
+    if (halo) line((r) => vAll(r, halo), GOLD);
     g.fillStyle = PALE; for (let r = 1.5; r <= RMAX; r += 1.25) { if (r > upTo) break; g.beginPath(); g.arc(px(r), py(vAll(r) + (((r * 7) % 3) - 1) * .012), 3, 0, 7); g.fill(); }
-    g.textAlign = "left"; g.fillStyle = ROSE; g.fillText("Visible matter alone", L + 8, T + 6); g.fillStyle = PALE; g.fillText("● Measured", L + 8, T + 24); if (halo) { g.fillStyle = GOLD; g.fillText("With a dark matter halo", L + 8, T + 42); }
+    const ly = B - 50; g.textAlign = "left"; g.fillStyle = ROSE; g.fillText("Visible matter alone", L + 40, ly); g.fillStyle = PALE; g.fillText("● Measured", L + 40, ly + 18); if (halo) { g.fillStyle = GOLD; g.fillText(`With a dark matter halo (${Math.round(halo * 100)}%)`, L + 40, ly + 36); }
   }
   const darkmatter = {
     thumb: (cv) => drawGalaxy(cv, 2, true, true),
     loop: null,
     mount(host) {
       const { cv, ctl, say } = frame(host, "A spiral galaxy turning, above a chart of star speeds against distance from its centre");
-      let halo = false, raf = 0, t = 0, last = 0;
-      const b1 = el("button", { type: "button", "aria-pressed": "true", text: "Visible matter only", onclick: () => set(false) });
-      const b2 = el("button", { type: "button", "aria-pressed": "false", text: "Add a dark matter halo", onclick: () => set(true) });
-      function set(on) { halo = on; b1.setAttribute("aria-pressed", String(!on)); b2.setAttribute("aria-pressed", String(on)); tell(); if (still()) draw(); }
-      function tell() { say.textContent = halo ? "Wrap the galaxy in a halo of unseen mass and the outer stars keep up. The gold curve now runs through the measurements, as it does for galaxy after galaxy." : "With only the stars and gas we can see, outer stars should orbit slower, like the outer planets. Watch them lag. The measured speeds (white dots) stay flat instead."; }
+      let halo = 0, raf = 0, t = 0, last = 0;
+      const lab = el("span"), range = el("input", { type: "range", min: 0, max: 150, step: 5, value: 0, oninput: () => set(+range.value / 100) });
+      const b1 = el("button", { type: "button", text: "Visible matter only", onclick: () => set(0) });
+      const b2 = el("button", { type: "button", text: "Just enough dark matter", onclick: () => set(1) });
+      function set(m) { halo = m; range.value = Math.round(m * 100); lab.textContent = `Unseen mass in the halo: ${Math.round(m * 100)}% of what fits`; b1.setAttribute("aria-pressed", String(m === 0)); b2.setAttribute("aria-pressed", String(m === 1)); tell(); if (still()) draw(); }
+      function tell() { say.textContent = halo === 0 ? "With only the stars and gas we can see, outer stars should orbit slower, like the outer planets. Watch them lag. The measured speeds (white dots) stay flat instead." : halo < .8 ? "Some unseen mass helps, but the outer stars still fall short of the measured speeds. Slide it higher." : halo <= 1.15 ? "That's it. With this much unseen mass in a halo around the galaxy, the gold curve runs through the measurements, as it does for galaxy after galaxy." : "Too much: now the outer stars would whip round faster than we measure. The real galaxy only fits one amount."; }
       const draw = () => drawGalaxy(cv, t, halo, false);
       const tick = (now) => { if (last) t += Math.min(50, now - last) / 1000; last = now; draw(); raf = requestAnimationFrame(tick); };
       cv.style.height = "420px";
-      ctl.prepend(el("div", { class: "r" }, b1, b2)); tell();
+      ctl.prepend(el("label", {}, lab, range), el("div", { class: "r" }, b1, b2)); set(0);
       const un = watch(cv, draw); if (still()) draw(); else raf = requestAnimationFrame(tick);
       host.append(el("p", { class: "pic-note", text: "The shapes follow real rotation curves, first measured in detail by Vera Rubin and Kent Ford in the 1970s. The numbers are scaled for the drawing." }));
       return () => { cancelAnimationFrame(raf); un(); };

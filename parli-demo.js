@@ -28,9 +28,9 @@ const quiz = [
 ];
 const study = {
   "prime-music": { hook: "The Secret Song Hidden Inside the Primes", big: "Random up close, orderly from afar.", picture: "primes", quiz, fixes: ["A demo fix to the notes."], reflections: "2026-12-05 · A demo reflection.", quizBest: 50, quizTaken: "2026-12-05" },
-  "inside-an-atom": { hook: "Your Electron Has No Address Until You Look", big: "An electron is a map of maybes.", picture: "atom", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
+  "inside-an-atom": { hook: "Your Electron Has No Address Until You Look", big: "An electron is a map of maybes.", picture: "atom", pictures: ["atom", "tunnel"], quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
   "dark-matter": { hook: "Galaxies Are Spinning Too Fast. Something Invisible Is Holding Them.", big: "Galaxies spin as if they weigh far more than they look.", picture: "darkmatter", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
-  "linked-photons": { hook: "Two Particles, One Fate, and Endless Copies of You", big: "Two photons, one state.", picture: "entangle", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
+  "linked-photons": { hook: "Two Particles, One Fate, and Endless Copies of You", big: "Two photons, one state.", picture: "entangle", pictures: ["entangle", "bell"], quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
 };
 const box = () => ({ buf: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><rect width="90" height="90" fill="#14161C"/><circle cx="45" cy="45" r="20" fill="#F2C66D"/></svg>`), type: "image/svg+xml" });
 study["prime-music"].media = [{ src: "/api/parli/media/demo/0", caption: "A demo diagram", gif: false }, { src: "/api/parli/media/demo/1", caption: "A demo animation", gif: true }];

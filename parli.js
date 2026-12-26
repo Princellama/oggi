@@ -39,7 +39,7 @@ const filesOf = (pg) => ((pg.properties["Media"] && pg.properties["Media"].files
 const caption = (n) => { const t = String(n).replace(IMG, "").replace(/[-_]+/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
 function toStudy(pg) {
   const p = pg.properties;
-  return { rowId: pg.id, key: keyOf(read(p["Name"])), big: read(p["Big idea"]) || "", hook: String(read(p["Hook"]) || "").trim(), picture: read(p["Picture"]) || "",
+  return { rowId: pg.id, key: keyOf(read(p["Name"])), big: read(p["Big idea"]) || "", hook: String(read(p["Hook"]) || "").trim(), pictures: [].concat(read(p["Picture"]) || []).filter(Boolean), picture: [].concat(read(p["Picture"]) || [])[0] || "",
     quiz: parseQuiz(read(p["Quiz"])), holes: parseHoles(read(p["Rabbit holes"])), fixes: String(read(p["Worth tightening"]) || "").split("\n").map((l) => l.trim()).filter(Boolean),
     reflections: parseReflections(read(p["Reflections"])), quizBest: read(p["Quiz best"]), quizTaken: read(p["Quiz taken"]),
     media: filesOf(pg).map((f, i) => ({ src: `/api/parli/media/${pg.id}/${i}?v=${encodeURIComponent(f.name)}`, caption: caption(f.name), gif: /\.gif$/i.test(f.name) })) };
@@ -55,7 +55,7 @@ async function list(fresh) {
   try { rows = (await studyRows()).map(toStudy); } catch (e) { studyDown = true; console.error("parli study", e.message); }
   const by = new Map(rows.map((r) => [r.key, r]));
   return { section: SECTION, source, studyDown, study: `https://app.notion.com/p/${STUDY_PAGE}`, entries: entries.map((e) => {
-    const { rowId, key, ...s } = by.get(e.key) || { big: "", hook: "", picture: "", quiz: [], holes: [], fixes: [], reflections: [], quizBest: null, quizTaken: null, media: [] };
+    const { rowId, key, ...s } = by.get(e.key) || { big: "", hook: "", pictures: [], picture: "", quiz: [], holes: [], fixes: [], reflections: [], quizBest: null, quizTaken: null, media: [] };
     return { ...e, ...s };
   }) };
 }

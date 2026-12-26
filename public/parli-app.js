@@ -60,6 +60,8 @@
   // Each conversation has its own realm colour, kept by its place in the list.
   const REALMS = ["#9b6bff", "#3cc8ff", "#ef3b3b", "#f6c343", "#3ee08f", "#ff7ac8"];
   const realm = (e) => REALMS[Math.max(0, S.data.entries.indexOf(e)) % REALMS.length];
+  // A conversation can have several pictures to play with (Picture is a multi-select in Notion); the first is its card art.
+  const picsOf = (e) => (e.pictures && e.pictures.length ? e.pictures : [e.picture]).filter((k) => pics[k]);
   const initial = (e) => e.title.replace(/^(the|an?)\s+/i, "").slice(0, 1).toUpperCase();
   // The conversations as a carousel you swipe: each card's art moves (its GIF, its picture acting out the idea, or rings in its colour).
   // Picking one sends the car off down a tunnel of stars into that conversation's realm.
@@ -67,7 +69,7 @@
     if (!es.length) return;
     const V = window.HeyGrokVoice, track = h("div", { class: "hg-track", tabindex: "0", role: "list", "aria-label": "Conversations. Swipe, or use the arrow keys." });
     const cards = es.map((e) => {
-      const hue = realm(e), media = e.media || [], gif = media.find((m) => m.gif), still = media.find((m) => !m.gif), pic = pics[e.picture];
+      const hue = realm(e), media = e.media || [], gif = media.find((m) => m.gif), still = media.find((m) => !m.gif), pic = pics[picsOf(e)[0]];
       let art;
       if (gif) art = h("img", { src: gif.src, alt: "", loading: "lazy" });
       else if (pic && pic.loop) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) S.stops.push(pic.loop(art)); }); }
@@ -110,14 +112,14 @@
 
   function onePage(main, e) {
     main.append(h("h1", { class: "one", text: e.title }), h("p", { class: "big", text: e.big || (e.date ? day(e.date) : "") }));
-    const media = e.media || [], tabs = [pics[e.picture] || media.length ? ["see", "See it"] : null, ["read", "Read"], ["quiz", "Quiz"], ["say", "Say it back"]].filter(Boolean);
+    const media = e.media || [], tabs = [picsOf(e).length || media.length ? ["see", "See it"] : null, ["read", "Read"], ["quiz", "Quiz"], ["say", "Say it back"]].filter(Boolean);
     if (!tabs.some((t) => t[0] === S.tab)) S.tab = tabs[0][0];
     main.append(h("div", { class: "tabs" }, tabs.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), text: t, onclick: () => { S.tab = k; if (k !== "quiz") S.quiz = null; render(); } }))));
     if (S.data.studyDown) main.append(h("div", { class: "fixes" }, h("h3", { text: "Diagrams and quizzes aren't loading" }), h("p", { text: "Oggi can't read the Parli table in Notion. Open it, tap •••, then Connections, and add oggi." }), h("p", null, h("a", { href: S.data.study, target: "_blank", rel: "noopener", text: "Open the Parli table" }))));
     if (S.tab === "see") {
       const still = media.filter((m) => !m.gif), moving = media.filter((m) => m.gif);
       for (const m of still) main.append(figure(m));
-      if (pics[e.picture]) { const box = h("div", { class: still.length ? "below" : null }); main.append(box); S.stop = pics[e.picture].mount(box); }
+      picsOf(e).forEach((k, i) => { const box = h("div", { class: still.length || i ? "below" : null }); main.append(box); S.stops.push(pics[k].mount(box)); });
       for (const m of moving) main.append(figure(m));
     }
     else if (S.tab === "read") read(main, e);
