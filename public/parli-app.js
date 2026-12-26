@@ -93,9 +93,10 @@
     function shape() {
       raf = 0; const mid = track.scrollLeft + track.clientWidth / 2; let best = 0, bd = Infinity;
       cards.forEach((c, i) => {
-        const off = (c.offsetLeft + c.offsetWidth / 2 - mid) / (c.offsetWidth + 14), a = Math.min(Math.abs(off), 2);
+        const off = (c.offsetLeft + c.offsetWidth / 2 - mid) / (c.offsetWidth - 40), a = Math.min(Math.abs(off), 2);
         if (Math.abs(off) < bd) { bd = Math.abs(off); best = i; }
-        if (!flat) { c.style.transform = `rotateY(${Math.max(-1, Math.min(1, off)) * -28}deg) scale(${1 - a * .12}) translateZ(${-a * 40}px)`; c.style.opacity = String(1 - a * .3); }
+        c.style.zIndex = String(100 - Math.round(Math.abs(off) * 10)); // the nearest card sits on top of its neighbours
+        if (!flat) { c.style.transform = `rotateY(${Math.max(-1, Math.min(1, off)) * -24}deg) scale(${1 - a * .1})`; c.style.opacity = String(1 - a * .22); }
       });
       S.slide = best; count.textContent = `${best + 1} of ${cards.length}`; prev.disabled = best === 0; next.disabled = best === cards.length - 1;
     }

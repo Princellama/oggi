@@ -65,10 +65,12 @@ body.hg .talk .t { font: 600 19px/1.2 var(--hg-h); letter-spacing: .02em; }
 /* the conversations: a carousel you swipe, the middle card facing you and the others turned away */
 .hg-carousel { margin: 4px -22px 0; position: relative; }
 @media (max-width: 560px) { .hg-carousel { margin-inline: -16px; } }
-.hg-track { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 18px calc(50% - min(37vw, 150px)) 26px; perspective: 1000px; outline: none; }
+.hg-track { display: flex; gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; padding: 18px calc(50% - min(35vw, 145px)) 26px; perspective: 1000px; outline: none; }
 .hg-track::-webkit-scrollbar { display: none; }
 .hg-track:focus-visible { box-shadow: inset 0 0 0 2px var(--gold); border-radius: 18px; }
-.hg-card { --hue: #9b6bff; flex: none; width: min(74vw, 300px); scroll-snap-align: center; display: flex; flex-direction: column; text-decoration: none; color: var(--ink); border-radius: 22px; background: var(--card); border: 1px solid color-mix(in srgb, var(--hue) 45%, transparent); box-shadow: 0 18px 40px rgba(0, 0, 0, .55), 0 0 34px color-mix(in srgb, var(--hue) 30%, transparent); overflow: hidden; transform-style: preserve-3d; transition: box-shadow .3s; will-change: transform; }
+.hg-card { --hue: #9b6bff; position: relative; flex: none; width: min(70vw, 290px); scroll-snap-align: center; display: flex; flex-direction: column; text-decoration: none; color: var(--ink); border-radius: 22px; background: var(--card); border: 1px solid color-mix(in srgb, var(--hue) 45%, transparent); box-shadow: 0 18px 40px rgba(0, 0, 0, .55), 0 0 34px color-mix(in srgb, var(--hue) 30%, transparent); overflow: hidden; transform-style: preserve-3d; transition: box-shadow .3s; will-change: transform; }
+/* neighbours tuck in behind the middle card, their edges peeking out on both sides, so it reads as something to swipe */
+.hg-card + .hg-card { margin-left: -40px; }
 .hg-card:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
 .hg-art { position: relative; display: block; aspect-ratio: 1 / 1; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--hue) 22%, #05040a), #05040a 70%); border-bottom: 1px solid var(--hair); overflow: hidden; }
 .hg-art canvas, .hg-art img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; }
