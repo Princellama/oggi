@@ -97,27 +97,32 @@
     // Voices: whatever this phone or computer has, English first. The pick is remembered on this device.
     const pick = ht("select", { class: "hg-pick", "aria-label": "Voice" }), pickBox = ht("label", { class: "hg-pickbox", hidden: "" }, ht("span", { text: "Voice" }), pick);
     let voices = [], chosen = null;
-    const saved = () => { try { return localStorage.getItem("hg-voice"); } catch { return null; } }; // null = never picked, "" = device default on purpose
+    const saved = () => { try { return localStorage.getItem("hg-voice2"); } catch { return null; } }; // null = never picked, "" = device default on purpose
     function fill() {
       if (!canTalk) return;
       const all = speechSynthesis.getVoices(); if (!all.length || all.length === voices.length) return;
+      // Smoothest first: neural/natural/premium/enhanced voices, then Google's online voices, British men over others.
+      // The novelty voices (Zarvox, Bubbles and friends) sink to the bottom; they are the robotic ones.
+      const score = (v) => (/natural|neural|premium|enhanced|siri/i.test(v.name) ? 100 : 0) + (/^google uk english male$/i.test(v.name) ? 70 : /^google/i.test(v.name) ? 45 : 0)
+        + (/^en[-_]GB/i.test(v.lang) ? 20 : /^en/i.test(v.lang) ? 10 : 0) + (/daniel|arthur|oliver|george|ryan|thomas|jamie|malcolm|guy|christopher|andrew|brian|evan|nathan|\bmale\b/i.test(v.name) ? 8 : 0)
+        - (/zarvox|trinoids|whisper|wobble|bubbles|bells|boing|bahh|bad news|good news|jester|organ|superstar|cellos|albert|fred|junior|ralph|grandpa|grandma|rocko|eddy|flo|reed|sandy|shelley/i.test(v.name) ? 200 : 0) + (v.localService === false ? 5 : 0);
       const en = all.filter((v) => /^en/i.test(v.lang)), rest = all.filter((v) => !/^en/i.test(v.lang));
       const sort = (a) => a.slice().sort((x, y) => x.lang.localeCompare(y.lang) || x.name.localeCompare(y.name));
-      voices = [...sort(en), ...sort(rest)]; pick.textContent = "";
+      const best = en.slice().sort((x, y) => score(y) - score(x)).filter((v) => score(v) > 0).slice(0, 6);
+      voices = all; pick.textContent = "";
       pick.append(ht("option", { value: "", text: "This device's default" }));
-      for (const [label, list] of [["English", sort(en)], ["Other languages", sort(rest)]]) if (list.length) {
+      for (const [label, list] of [["Smoothest on this device", best], ["All English voices", sort(en)], ["Other languages", sort(rest)]]) if (list.length) {
         const g = ht("optgroup", { label }); for (const v of list) g.append(ht("option", { value: v.voiceURI, text: `${v.name} (${v.lang})` })); pick.append(g);
       }
-      // With no pick saved, start on a calm British man's voice where the device has one: the polished house-AI sound Eric asked for.
-      const want = saved(), gb = en.filter((v) => /^en[-_]GB/i.test(v.lang)), male = /daniel|arthur|oliver|george|ryan|thomas|harry|malcolm|uk english male|male/i;
-      chosen = voices.find((v) => v.voiceURI === want) || (want === "" ? null : gb.find((v) => male.test(v.name)) || gb[0] || null);
+      const want = saved();
+      chosen = voices.find((v) => v.voiceURI === want) || (want === "" ? null : best[0] || null);
       pick.value = chosen ? chosen.voiceURI : "";
       pickBox.hidden = false;
     }
     if (canTalk) { fill(); speechSynthesis.addEventListener("voiceschanged", fill); }
     pick.addEventListener("change", () => {
       chosen = voices.find((v) => v.voiceURI === pick.value) || null;
-      try { localStorage.setItem("hg-voice", chosen ? chosen.voiceURI : ""); } catch { /* not saved, still used now */ }
+      try { localStorage.setItem("hg-voice2", chosen ? chosen.voiceURI : ""); } catch { /* not saved, still used now */ }
       if (!sound) { sound = true; hear.setAttribute("aria-pressed", "true"); hear.textContent = "Sound on"; }
       say(idx); // hear the new voice say the current line
     });
@@ -167,7 +172,7 @@
     function talk(text) {
       try {
         speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, "")); u.rate = .96; u.pitch = .82; if (chosen) { u.voice = chosen; u.lang = chosen.lang; }
+        const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, "")); u.rate = 1; u.pitch = 1; // the voice as recorded: bending pitch is what made it sound robotic if (chosen) { u.voice = chosen; u.lang = chosen.lang; }
         u.onboundary = (ev) => { if (ev.name && ev.name !== "word") return; lastBoundary = Date.now(); if (shown < words.length) show(shown + 1); flare(.9); };
         u.onend = () => { if (!alive) return; show(words.length); clearTimeout(timer); timer = setTimeout(() => say(idx + 1), 2600); };
         speechSynthesis.speak(u);
