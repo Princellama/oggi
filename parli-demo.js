@@ -16,6 +16,9 @@ const blocks = [
   B("bulleted_list_item", "Electrons form a cloud."),
   B("heading_2", "Linked Photons (December 2, 2026)"),
   B("paragraph", ["The analogy:"], " One photon in, two out."),
+  B("heading_2", "Dark Matter (December 4, 2026)"),
+  B("paragraph", ["The real thing:"], " Outer stars orbit too fast for the matter we can see."),
+  B("paragraph", ["Eric's own words:"], " \"A third demo line.\""),
   B("heading_2", "Why Bread Rises (December 3, 2026)"),
   B("paragraph", "Yeast eats sugar and gives off gas. No study row yet."),
 ];
@@ -26,6 +29,7 @@ const quiz = [
 const study = {
   "prime-music": { big: "Random up close, orderly from afar.", picture: "primes", quiz, fixes: ["A demo fix to the notes."], reflections: "2026-12-05 · A demo reflection.", quizBest: 50, quizTaken: "2026-12-05" },
   "inside-an-atom": { big: "An electron is a map of maybes.", picture: "atom", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
+  "dark-matter": { big: "Galaxies spin as if they weigh far more than they look.", picture: "darkmatter", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
   "linked-photons": { big: "Two photons, one state.", picture: "entangle", quiz, fixes: [], reflections: "", quizBest: null, quizTaken: null },
 };
 const box = () => ({ buf: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 90"><rect width="90" height="90" fill="#14161C"/><circle cx="45" cy="45" r="20" fill="#F2C66D"/></svg>`), type: "image/svg+xml" });

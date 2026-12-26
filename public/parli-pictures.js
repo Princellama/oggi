@@ -153,6 +153,55 @@
       return () => { cancelAnimationFrame(raf); un(); };
     },
   };
+  // ---------- darkmatter: why galaxies spin too fast at the edges ----------
+  // Visible matter is packed toward the middle, so stars far out should orbit slower and slower (like the outer planets).
+  // Measured speeds stay flat instead. Adding an unseen halo of mass makes the sums work. Units are arbitrary but the shapes are real:
+  // visible mass grows like an exponential disc, M(r) = 1 - (1 + r) e^-r; the halo adds v² = v0² (1 - atan(r/rc) rc/r).
+  const vVis = (r) => Math.sqrt(Math.max(0, (1 - (1 + r) * Math.exp(-r)) / Math.max(r, .05)));
+  const vHalo = (r) => Math.sqrt(Math.max(0, .26 * (1 - Math.atan(r / 1.6) * 1.6 / Math.max(r, .05))));
+  const vAll = (r) => Math.sqrt(vVis(r) ** 2 + vHalo(r) ** 2);
+  const RMAX = 9;
+  const disc = (() => { const r = seeded(23); return Array.from({ length: 520 }, () => { const rad = Math.min(RMAX, -Math.log(r() * r() + 1e-6) * 1.15 + .15), arm = Math.floor(r() * 2); return { rad, a0: arm * Math.PI + rad * .62 + (r() - .5) * .9, s: r() }; }); })();
+  function drawGalaxy(cv, t, halo, small, curveTo) {
+    const { g, w, h } = fit(cv), gh = small ? h : Math.round(h * .56), cx = w / 2, cy = gh / 2, k = Math.min(w, gh) / 2 / RMAX * (small ? 1.05 : .95);
+    if (halo) { const q = g.createRadialGradient(cx, cy, 0, cx, cy, RMAX * k * 1.15); q.addColorStop(0, "rgba(155,107,255,.30)"); q.addColorStop(.7, "rgba(155,107,255,.10)"); q.addColorStop(1, "rgba(155,107,255,0)"); g.fillStyle = q; g.beginPath(); g.arc(cx, cy, RMAX * k * 1.15, 0, 7); g.fill(); }
+    const core = g.createRadialGradient(cx, cy, 0, cx, cy, k * 2.2); core.addColorStop(0, "rgba(255,240,210,.95)"); core.addColorStop(1, "rgba(255,240,210,0)"); g.fillStyle = core; g.beginPath(); g.arc(cx, cy, k * 2.2, 0, 7); g.fill();
+    for (const p of disc) {
+      const v = halo ? vAll(p.rad) : vVis(p.rad), ang = p.a0 + t * v / p.rad * 1.6, x = cx + Math.cos(ang) * p.rad * k, y = cy + Math.sin(ang) * p.rad * k * .62;
+      g.fillStyle = p.s < .15 ? BLUE : p.s < .22 ? GOLD : PALE; g.globalAlpha = .35 + .6 * (1 - p.rad / RMAX); g.beginPath(); g.arc(x, y, small ? .9 : 1.3, 0, 7); g.fill();
+    }
+    g.globalAlpha = 1;
+    if (small) return;
+    // the speed chart: what visible matter predicts, what's measured, and (with the halo) the model that fits
+    const L = 46, R = w - 16, T = gh + 30, B = h - 34, px = (r) => L + r / RMAX * (R - L), py = (v) => B - v / .75 * (B - T), N = Math.round(R - L), upTo = curveTo == null ? RMAX : curveTo;
+    g.strokeStyle = "#3A3F4A"; g.lineWidth = 1; g.beginPath(); g.moveTo(L, T - 6); g.lineTo(L, B); g.lineTo(R, B); g.stroke();
+    g.fillStyle = DIM; g.textAlign = "left"; g.fillText("Orbit speed", 8, T - 12); g.textAlign = "right"; g.fillText("Distance from the centre →", R, h - 12);
+    const line = (f, c, dash) => { g.strokeStyle = c; g.lineWidth = 2.2; g.setLineDash(dash || []); g.beginPath(); for (let i = 0; i <= N; i++) { const r = .05 + (upTo - .05) * i / N; i ? g.lineTo(px(r), py(f(r))) : g.moveTo(px(r), py(f(r))); } g.stroke(); g.setLineDash([]); };
+    line(vVis, ROSE, [6, 5]);
+    if (halo) line(vAll, GOLD);
+    g.fillStyle = PALE; for (let r = 1.5; r <= RMAX; r += 1.25) { if (r > upTo) break; g.beginPath(); g.arc(px(r), py(vAll(r) + (((r * 7) % 3) - 1) * .012), 3, 0, 7); g.fill(); }
+    g.textAlign = "left"; g.fillStyle = ROSE; g.fillText("Visible matter alone", L + 8, T + 6); g.fillStyle = PALE; g.fillText("● Measured", L + 8, T + 24); if (halo) { g.fillStyle = GOLD; g.fillText("With a dark matter halo", L + 8, T + 42); }
+  }
+  const darkmatter = {
+    thumb: (cv) => drawGalaxy(cv, 2, true, true),
+    loop: null,
+    mount(host) {
+      const { cv, ctl, say } = frame(host, "A spiral galaxy turning, above a chart of star speeds against distance from its centre");
+      let halo = false, raf = 0, t = 0, last = 0;
+      const b1 = el("button", { type: "button", "aria-pressed": "true", text: "Visible matter only", onclick: () => set(false) });
+      const b2 = el("button", { type: "button", "aria-pressed": "false", text: "Add a dark matter halo", onclick: () => set(true) });
+      function set(on) { halo = on; b1.setAttribute("aria-pressed", String(!on)); b2.setAttribute("aria-pressed", String(on)); tell(); if (still()) draw(); }
+      function tell() { say.textContent = halo ? "Wrap the galaxy in a halo of unseen mass and the outer stars keep up. The gold curve now runs through the measurements, as it does for galaxy after galaxy." : "With only the stars and gas we can see, outer stars should orbit slower, like the outer planets. Watch them lag. The measured speeds (white dots) stay flat instead."; }
+      const draw = () => drawGalaxy(cv, t, halo, false);
+      const tick = (now) => { if (last) t += Math.min(50, now - last) / 1000; last = now; draw(); raf = requestAnimationFrame(tick); };
+      cv.style.height = "420px";
+      ctl.prepend(el("div", { class: "r" }, b1, b2)); tell();
+      const un = watch(cv, draw); if (still()) draw(); else raf = requestAnimationFrame(tick);
+      host.append(el("p", { class: "pic-note", text: "The shapes follow real rotation curves, first measured in detail by Vera Rubin and Kent Ford in the 1970s. The numbers are scaled for the drawing." }));
+      return () => { cancelAnimationFrame(raf); un(); };
+    },
+  };
+
   // ---------- moving thumbnails for the HeyGrok carousel: each one acts out its idea on a loop ----------
   // loop(cv) -> stop(). Draws about 24 times a second, only while the card is on screen, and holds still for reduced motion.
   function loop(cv, draw) {
@@ -173,5 +222,7 @@
   atom.loop = (cv) => loop(cv, (t) => { const n = Math.max(1, Math.floor(Math.min(1, (t % 9) / 7) * cloud.length)); drawAtom(cv, cloud.slice(0, n), cloud[n - 1], false, true); });
   // entangle: a pair leaves the crystal undecided and is measured at the ends, always opposite
   entangle.loop = (cv) => loop(cv, (t) => { const k = Math.floor(t / 2.6), p = Math.min(1, (t % 2.6) / 1.8), a = k % 2; drawPair(cv, Math.max(.05, p), p < 1 ? null : a, p < 1 ? null : 1 - a, [], false, true); });
-  window.ParliPictures = { primes, atom, entangle };
+  // darkmatter: the galaxy turns with its halo glowing, outer stars keeping pace
+  darkmatter.loop = (cv) => loop(cv, (t) => drawGalaxy(cv, t, true, true));
+  window.ParliPictures = { primes, atom, entangle, darkmatter };
 })();
