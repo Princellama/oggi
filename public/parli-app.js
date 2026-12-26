@@ -92,7 +92,7 @@
       const card = h("a", { class: "hg-card", role: "listitem", href: addr(BASE + "/" + e.key), style: `--hue:${hue}`, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); enter(e.key, hue); } },
         h("span", { class: "hg-art" }, art),
         h("span", { class: "hg-in" }, e.hook ? h("span", { class: "k", text: e.title }) : null, h("span", { class: "t", text: e.hook || e.title }), h("span", { class: "b", text: e.big || (e.parts[0] && e.parts[0].body[0] || { t: "" }).t.slice(0, 140) }),
-          h("span", { class: "m" }, e.date ? h("span", { text: day(e.date) }) : null, h("span", { text: e.quizBest != null ? `Quiz best ${e.quizBest}%` : e.quiz.length ? `${e.quiz.length} questions` : "No quiz yet" }), e.reflections.length ? h("span", { text: `Said back ${e.reflections.length}×` }) : null),
+          h("span", { class: "m" }, e.date ? h("span", { class: "upd", text: `Last updated ${day(e.date)}` }) : null, h("span", { text: e.quizBest != null ? `Quiz best ${e.quizBest}%` : e.quiz.length ? `${e.quiz.length} questions` : "No quiz yet" }), e.reflections.length ? h("span", { text: `Said back ${e.reflections.length}×` }) : null),
           h("span", { class: "go", text: "Drive in →" })));
       track.append(card); return card;
     });
@@ -125,7 +125,7 @@
   }
 
   function onePage(main, e) {
-    main.append(h("h1", { class: "one", text: e.title }), h("p", { class: "big", text: e.big || (e.date ? day(e.date) : "") }));
+    main.append(h("h1", { class: "one", text: e.title }), e.date ? h("p", { class: "upd", text: `Last updated ${day(e.date)}` }) : null, e.big ? h("p", { class: "big", text: e.big }) : null);
     const media = e.media || [], tabs = [picsOf(e).length || media.length ? ["see", "See it"] : null, ["read", "Read"], ["quiz", "Quiz"], ["say", "Say it back"]].filter(Boolean);
     if (!tabs.some((t) => t[0] === S.tab)) S.tab = tabs[0][0];
     main.append(h("div", { class: "tabs" }, tabs.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), text: t, onclick: () => { S.tab = k; if (k !== "quiz") S.quiz = null; render(); } }))));
