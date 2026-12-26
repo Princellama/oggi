@@ -1,7 +1,7 @@
 /* Oggi · /HeyGrok — the night sky behind every view, and the car on the main page.
    The car's red light bar sweeps back and forth like a night-patrol scanner, and it "talks":
    each word of a line flares the bar from the middle out while the words appear.
-   Sound is off until Eric taps Hear it (the browser's own voice reads the line).
+   Sound is off until Eric taps Hear it (the browser's own voice reads the line); Voice picks any voice the device has.
    window.HeyGrokVoice.mount(el, { title, eyebrow, lines: [{ text, speak? }] }) -> stop() */
 (function () {
   "use strict";
@@ -69,10 +69,34 @@
     const next = ht("button", { class: "hg-btn", type: "button", text: "Next line" });
     const canTalk = "speechSynthesis" in window && typeof SpeechSynthesisUtterance === "function";
     if (!canTalk) hear.hidden = true;
+    // Voices: whatever this phone or computer has, English first. The pick is remembered on this device.
+    const pick = ht("select", { class: "hg-pick", "aria-label": "Voice" }), pickBox = ht("label", { class: "hg-pickbox", hidden: "" }, ht("span", { text: "Voice" }), pick);
+    let voices = [], chosen = null;
+    const saved = () => { try { return localStorage.getItem("hg-voice"); } catch { return null; } };
+    function fill() {
+      if (!canTalk) return;
+      const all = speechSynthesis.getVoices(); if (!all.length || all.length === voices.length) return;
+      const en = all.filter((v) => /^en/i.test(v.lang)), rest = all.filter((v) => !/^en/i.test(v.lang));
+      const sort = (a) => a.slice().sort((x, y) => x.lang.localeCompare(y.lang) || x.name.localeCompare(y.name));
+      voices = [...sort(en), ...sort(rest)]; pick.textContent = "";
+      pick.append(ht("option", { value: "", text: "This device's default" }));
+      for (const [label, list] of [["English", sort(en)], ["Other languages", sort(rest)]]) if (list.length) {
+        const g = ht("optgroup", { label }); for (const v of list) g.append(ht("option", { value: v.voiceURI, text: `${v.name} (${v.lang})` })); pick.append(g);
+      }
+      const want = saved(); chosen = voices.find((v) => v.voiceURI === want) || null; pick.value = chosen ? chosen.voiceURI : "";
+      pickBox.hidden = false;
+    }
+    if (canTalk) { fill(); speechSynthesis.addEventListener("voiceschanged", fill); }
+    pick.addEventListener("change", () => {
+      chosen = voices.find((v) => v.voiceURI === pick.value) || null;
+      try { if (chosen) localStorage.setItem("hg-voice", chosen.voiceURI); else localStorage.removeItem("hg-voice"); } catch { /* not saved, still used now */ }
+      if (!sound) { sound = true; hear.setAttribute("aria-pressed", "true"); hear.textContent = "Sound on"; }
+      say(idx); // hear the new voice say the current line
+    });
     host.append(
       ht("div", { class: "hg-copy" }, opts.eyebrow ? ht("span", { class: "hg-eyebrow", text: opts.eyebrow }) : null, ht("h1", { class: "hg-title" }, ht("b", { text: opts.title || "HeyGrok" }))),
       ht("div", { class: "hg-stage" }, c.el),
-      ht("div", { class: "hg-voice" }, line, ht("div", { class: "hg-ctl" }, hear, next)));
+      ht("div", { class: "hg-voice" }, line, ht("div", { class: "hg-ctl" }, hear, next, pickBox)));
 
     const lv = new Array(N).fill(0);
     let pos = 0, dir = 1, amp = 0, raf = 0, alive = true, idx = 0, timer = 0, words = [], shown = 0, sound = false, lastBoundary = 0;
@@ -115,7 +139,7 @@
     function talk(text) {
       try {
         speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, "")); u.rate = 1.02; u.pitch = .9;
+        const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, "")); u.rate = 1.02; u.pitch = .9; if (chosen) { u.voice = chosen; u.lang = chosen.lang; }
         u.onboundary = (ev) => { if (ev.name && ev.name !== "word") return; lastBoundary = Date.now(); if (shown < words.length) show(shown + 1); flare(.9); };
         u.onend = () => { if (!alive) return; show(words.length); clearTimeout(timer); timer = setTimeout(() => say(idx + 1), 2600); };
         speechSynthesis.speak(u);
@@ -129,7 +153,7 @@
     say(0);
     const vis = () => { if (document.hidden && canTalk) speechSynthesis.cancel(); };
     document.addEventListener("visibilitychange", vis);
-    return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(timer); document.removeEventListener("visibilitychange", vis); if (canTalk) speechSynthesis.cancel(); };
+    return () => { alive = false; cancelAnimationFrame(raf); clearTimeout(timer); document.removeEventListener("visibilitychange", vis); if (canTalk) { speechSynthesis.removeEventListener("voiceschanged", fill); speechSynthesis.cancel(); } };
   }
   window.HeyGrokVoice = { mount, sky };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sky); else sky();

@@ -41,6 +41,11 @@ body.hg .co-main { padding-top: 18px; padding-bottom: 60px; }
 .hg-line span.on { opacity: 1; text-shadow: 0 0 14px rgba(239, 59, 59, .35); }
 .hg-ctl { display: flex; flex-wrap: wrap; gap: 8px; }
 .hg-btn { min-height: 40px; padding: 8px 15px; border-radius: 99px; border: 1px solid var(--hair); background: rgba(255, 255, 255, .06); color: var(--ink); font-size: 14px; font-weight: 600; transition: background .2s, border-color .2s; }
+.hg-pickbox { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; font-size: 13.5px; color: var(--soft); }
+.hg-pickbox[hidden] { display: none; }
+.hg-pick { flex: 1; min-width: 0; min-height: 40px; padding: 8px 12px; border-radius: 99px; border: 1px solid var(--hair); background: rgba(255, 255, 255, .06); color: var(--ink); font: 14px var(--sans); }
+.hg-pick option, .hg-pick optgroup { background: #0f0d1c; color: #f2efff; }
+.hg-pick:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 .hg-btn:hover { background: rgba(255, 255, 255, .14); }
 .hg-btn[aria-pressed="true"] { background: linear-gradient(90deg, var(--red), #b3121f); border-color: transparent; box-shadow: 0 0 20px rgba(239, 59, 59, .45); }
 
