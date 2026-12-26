@@ -76,7 +76,7 @@
       else art = h("b", { text: initial(e) });
       const card = h("a", { class: "hg-card", role: "listitem", href: BASE + "/" + e.key, style: `--hue:${hue}`, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); enter(e.key, hue); } },
         h("span", { class: "hg-art" }, art),
-        h("span", { class: "hg-in" }, h("span", { class: "t", text: e.title }), h("span", { class: "b", text: e.big || (e.parts[0] && e.parts[0].body[0] || { t: "" }).t.slice(0, 140) }),
+        h("span", { class: "hg-in" }, e.hook ? h("span", { class: "k", text: e.title }) : null, h("span", { class: "t", text: e.hook || e.title }), h("span", { class: "b", text: e.big || (e.parts[0] && e.parts[0].body[0] || { t: "" }).t.slice(0, 140) }),
           h("span", { class: "m" }, e.date ? h("span", { text: day(e.date) }) : null, h("span", { text: e.quizBest != null ? `Quiz best ${e.quizBest}%` : e.quiz.length ? `${e.quiz.length} questions` : "No quiz yet" }), e.reflections.length ? h("span", { text: `Said back ${e.reflections.length}×` }) : null),
           h("span", { class: "go", text: "Drive in →" })));
       track.append(card); return card;

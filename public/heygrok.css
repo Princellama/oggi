@@ -76,6 +76,7 @@ body.hg .talk .t { font: 600 19px/1.2 var(--hg-h); letter-spacing: .02em; }
 @keyframes hg-kb { from { transform: scale(1); } to { transform: scale(1.14) translate(-3%, -2%); } }
 .hg-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 60%, rgba(7, 6, 13, .55)); pointer-events: none; }
 .hg-in { display: block; padding: 14px 16px 16px; }
+.hg-in .k { display: block; margin: 0 0 5px; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--hue); }
 .hg-in .t { display: block; font: 700 21px/1.12 var(--hg-h); letter-spacing: .02em; text-transform: uppercase; }
 .hg-in .b { display: block; margin: 6px 0 10px; font-size: 14.5px; line-height: 1.45; color: var(--soft); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .hg-in .m { display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: 12.5px; color: var(--grey); }
