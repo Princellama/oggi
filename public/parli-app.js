@@ -18,12 +18,25 @@
   const day = (iso) => iso ? new Date(String(iso).slice(0, 10) + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
   function toast(t) { const el = $("#toast"); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2400); }
   async function api(method, url, body) {
+    if (ST) return local(method, url, body);
     const r = await fetch(url, { method, credentials: "same-origin", headers: body ? { "Content-Type": "application/json" } : {}, body: body ? JSON.stringify(body) : undefined });
     if (r.status === 401) { location.href = "/"; throw new Error("signin"); }
     if (!r.ok) throw new Error("HTTP " + r.status);
     return r.json();
   }
-  const BASE = "/HeyGrok";
+  // HEYGROK_STATIC: the public copy on princellama.com reads a data.json, keeps quiz scores and Say it back on the visitor's
+  // own device, and routes with #key since a static host has no server to answer /heygrok/<key>.
+  const ST = window.HEYGROK_STATIC || null;
+  const BASE = ST ? ST.base : "/HeyGrok";
+  const addr = (url) => !ST ? url : url === BASE ? ST.base + "/" : ST.base + "/#" + url.slice(BASE.length + 1);
+  const mine = (key) => { try { return JSON.parse(localStorage.getItem("hg-" + key) || "{}"); } catch { return {}; } };
+  const keep = (key, o) => { try { localStorage.setItem("hg-" + key, JSON.stringify({ ...mine(key), ...o })); } catch { /* private mode: not kept */ } return o; };
+  async function local(method, url, body) {
+    if (method === "GET") { const r = await fetch(ST.data, { cache: "no-cache" }); if (!r.ok) throw new Error("HTTP " + r.status); const d = await r.json(); d.entries.forEach((e) => Object.assign(e, { reflections: [], quizBest: null }, mine(e.key))); return d; }
+    const key = url.split("/")[3];
+    if (/\/quiz$/.test(url)) return keep(key, { quizBest: Math.max(body.pct, mine(key).quizBest ?? 0), quizTaken: body.d });
+    return keep(key, { reflections: [...(mine(key).reflections || []), { day: body.d, text: body.text }] });
+  }
   const S = { stops: [], slide: 0, going: false, data: null, tab: null, quiz: null, stop: null, pull: null, drafts: {} };
   const pics = window.ParliPictures || {};
   const claude = (text, prompt) => h("a", { class: "textlink", target: "_blank", rel: "noopener", href: "https://claude.ai/new?q=" + encodeURIComponent(prompt), text });
@@ -42,9 +55,9 @@
       return;
     }
     // The car's light bar "says" these, one at a time: a hello, Eric's own words from the talks, and the newest one.
-    const said = es.flatMap((e) => e.quotes.map((q) => ({ text: `You said, on ${e.title}: “${q}”`, speak: `You said: ${q}` })));
+    const who = ST ? ST.owner + " said" : "You said", said = es.flatMap((e) => e.quotes.map((q) => ({ text: `${who}, on ${e.title}: “${q}”`, speak: `${who}: ${q}` })));
     const newest = es.slice().sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")))[0];
-    const lines = [{ text: `Hey Eric. I'm keeping ${es.length} conversation${es.length === 1 ? "" : "s"} for you.` }, ...shuffle(said).slice(0, 4)];
+    const lines = [{ text: ST ? `Welcome. ${ST.owner} has ${es.length} conversation${es.length === 1 ? "" : "s"} with Grok saved here.` : `Hey Eric. I'm keeping ${es.length} conversation${es.length === 1 ? "" : "s"} for you.` }, ...shuffle(said).slice(0, 4)];
     if (newest) lines.splice(1, 0, { text: `Newest: ${newest.title}.` + (newest.big ? ` ${newest.big}` : "") });
     lines.push({ text: "Swipe through the cards below and pick a realm, or let me quiz you on everything." });
     if (window.HeyGrokVoice) S.stops.push(window.HeyGrokVoice.mount(hero, { title: "HeyGrok", eyebrow: d.section, lines }));
@@ -54,7 +67,7 @@
     if (!es.length) main.append(h("p", { class: "empty", text: "Nothing saved yet. Add a heading to the Notion page and it shows up here." }));
     carousel(main, es);
     if (d.studyDown) main.append(h("p", { class: "empty", text: "The quizzes and pictures didn't load from Notion. The conversations did." }));
-    main.append(h("p", { class: "pic-note" }, "New conversations show up here when they're added to ", h("a", { href: d.source, target: "_blank", rel: "noopener", text: "the Notion page" }), "."));
+    if (d.source) main.append(h("p", { class: "pic-note" }, "New conversations show up here when they're added to ", h("a", { href: d.source, target: "_blank", rel: "noopener", text: "the Notion page" }), "."));
   }
 
   // Each conversation has its own realm colour, kept by its place in the list.
@@ -76,7 +89,7 @@
       else if (still) art = h("img", { src: still.src, alt: "", loading: "lazy", class: "kb" });
       else if (V && V.orbit) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) S.stops.push(V.orbit(art, initial(e), hue)); }); }
       else art = h("b", { text: initial(e) });
-      const card = h("a", { class: "hg-card", role: "listitem", href: BASE + "/" + e.key, style: `--hue:${hue}`, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); enter(e.key, hue); } },
+      const card = h("a", { class: "hg-card", role: "listitem", href: addr(BASE + "/" + e.key), style: `--hue:${hue}`, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); enter(e.key, hue); } },
         h("span", { class: "hg-art" }, art),
         h("span", { class: "hg-in" }, e.hook ? h("span", { class: "k", text: e.title }) : null, h("span", { class: "t", text: e.hook || e.title }), h("span", { class: "b", text: e.big || (e.parts[0] && e.parts[0].body[0] || { t: "" }).t.slice(0, 140) }),
           h("span", { class: "m" }, e.date ? h("span", { text: day(e.date) }) : null, h("span", { text: e.quizBest != null ? `Quiz best ${e.quizBest}%` : e.quiz.length ? `${e.quiz.length} questions` : "No quiz yet" }), e.reflections.length ? h("span", { text: `Said back ${e.reflections.length}×` }) : null),
@@ -154,14 +167,14 @@
     for (const p of e.parts) {
       const box = h("section", { class: "part" }, p.label ? h("h3", { text: p.label }) : null); let ul = null;
       for (const b of p.body) { if (b.li) { if (!ul) box.append(ul = h("ul")); ul.append(h("li", { text: b.t })); } else { ul = null; box.append(h("p", { text: b.t })); } }
-      if (/open thread/i.test(p.label)) box.append(claude("Pick this up with Claude", `Let's continue my conversation on "${e.title}" from my Notion page Curious Conversations (${S.data.source}). Read that entry first. The open thread was: ${p.body.map((b) => b.t).join(" ")}`));
+      if (/open thread/i.test(p.label) && S.data.source) box.append(claude("Pick this up with Claude", `Let's continue my conversation on "${e.title}" from my Notion page Curious Conversations (${S.data.source}). Read that entry first. The open thread was: ${p.body.map((b) => b.t).join(" ")}`));
       main.append(box);
     }
     if (e.fixes.length) main.append(h("aside", { class: "fixes" }, h("h3", { text: "Worth tightening in these notes" }), e.fixes.map((f) => h("p", { text: f }))));
   }
   function quizTab(main, e) {
     if (!e.quiz.length) {
-      main.append(h("p", { class: "empty", text: "No quiz yet for this one." }), claude("Ask Claude to write it, with a diagram and a GIF", `Write the study row for "${e.title}" in my Parli table in Notion (under Second Brain). Read that entry on Curious Conversations (${S.data.source}) and follow the column descriptions: Name, Section, Big idea, Quiz, Worth tightening and Media. For Media, draw one diagram (PNG) and one looping GIF, square, in the dark style of the other rows, and upload them. Check the facts, and keep the options about the same length.`));
+      main.append(h("p", { class: "empty", text: "No quiz yet for this one." }), ST ? null : claude("Ask Claude to write it, with a diagram and a GIF", `Write the study row for "${e.title}" in my Parli table in Notion (under Second Brain). Read that entry on Curious Conversations (${S.data.source}) and follow the column descriptions: Name, Section, Big idea, Quiz, Worth tightening and Media. For Media, draw one diagram (PNG) and one looping GIF, square, in the dark style of the other rows, and upload them. Check the facts, and keep the options about the same length.`));
       return;
     }
     if (!S.quiz || S.quiz.key !== e.key) {
@@ -204,21 +217,21 @@
       claude("Have Claude check it", `I explained "${e.title}" in my own words. Tell me what I got right, what's off, and one question to push me further:\n\n${r.text}`)));
   }
 
-  const keyNow = () => decodeURIComponent((location.pathname.match(/^\/heygrok\/([^/]+)/i) || [])[1] || "");
+  const keyNow = () => decodeURIComponent(ST ? location.hash.slice(1) : (location.pathname.match(/^\/heygrok\/([^/]+)/i) || [])[1] || "");
   function render(stay) {
     if (S.stop) { S.stop(); S.stop = null; }
     S.stops.splice(0).forEach((f) => { try { f(); } catch { /* already stopped */ } });
     const main = $("#main"), back = $("#back"), key = keyNow(); main.textContent = "";
     const e = S.data.entries.find((x) => x.key === key), mixed = key === "quiz" && S.quiz && S.quiz.key === null;
-    if (key && !e && !mixed) history.replaceState(null, "", BASE);
-    const inner = !!(e || mixed); back.textContent = inner ? "← HeyGrok" : "← Oggi"; back.href = inner ? BASE : "/";
+    if (key && !e && !mixed) history.replaceState(null, "", addr(BASE));
+    const inner = !!(e || mixed); back.textContent = inner ? "← HeyGrok" : ST ? "← " + ST.homeName : "← Oggi"; back.href = inner ? addr(BASE) : ST ? ST.home : "/";
     back.onclick = inner ? (ev) => { ev.preventDefault(); go(BASE); } : null;
-    document.title = (e ? e.title + " · " : "") + "HeyGrok · Oggi";
+    document.title = (e ? e.title + " · " : "") + (ST ? "HeyGrok" : "HeyGrok · Oggi");
     document.body.classList.toggle("in-realm", !!e); if (e) document.body.style.setProperty("--realm", realm(e));
     if (e) onePage(main, e); else if (mixed) quizRun(main, null); else listPage(main);
     if (!stay && !inner) window.scrollTo(0, 0);
   }
-  function go(url) { history.pushState(null, "", url); S.tab = null; if (url !== BASE + "/quiz") S.quiz = null; render(); window.scrollTo(0, 0); }
+  function go(url) { history.pushState(null, "", addr(url)); S.tab = null; if (url !== BASE + "/quiz") S.quiz = null; render(); window.scrollTo(0, 0); }
   async function load(fresh) {
     try { S.data = await api("GET", "/api/parli" + (fresh ? "?fresh=1" : "")); render(); }
     catch (e) { if (e.message === "signin") return; const m = $("#main"); m.textContent = ""; m.append(h("p", { class: "empty", text: "I couldn't reach Notion just now." }), h("button", { class: "btn", type: "button", text: "Try again", onclick: () => load(true) })); }

@@ -97,7 +97,7 @@
     // Voices: whatever this phone or computer has, English first. The pick is remembered on this device.
     const pick = ht("select", { class: "hg-pick", "aria-label": "Voice" }), pickBox = ht("label", { class: "hg-pickbox", hidden: "" }, ht("span", { text: "Voice" }), pick);
     let voices = [], chosen = null;
-    const saved = () => { try { return localStorage.getItem("hg-voice"); } catch { return null; } };
+    const saved = () => { try { return localStorage.getItem("hg-voice"); } catch { return null; } }; // null = never picked, "" = device default on purpose
     function fill() {
       if (!canTalk) return;
       const all = speechSynthesis.getVoices(); if (!all.length || all.length === voices.length) return;
@@ -108,13 +108,16 @@
       for (const [label, list] of [["English", sort(en)], ["Other languages", sort(rest)]]) if (list.length) {
         const g = ht("optgroup", { label }); for (const v of list) g.append(ht("option", { value: v.voiceURI, text: `${v.name} (${v.lang})` })); pick.append(g);
       }
-      const want = saved(); chosen = voices.find((v) => v.voiceURI === want) || null; pick.value = chosen ? chosen.voiceURI : "";
+      // With no pick saved, start on a calm British man's voice where the device has one: the polished house-AI sound Eric asked for.
+      const want = saved(), gb = en.filter((v) => /^en[-_]GB/i.test(v.lang)), male = /daniel|arthur|oliver|george|ryan|thomas|harry|malcolm|uk english male|male/i;
+      chosen = voices.find((v) => v.voiceURI === want) || (want === "" ? null : gb.find((v) => male.test(v.name)) || gb[0] || null);
+      pick.value = chosen ? chosen.voiceURI : "";
       pickBox.hidden = false;
     }
     if (canTalk) { fill(); speechSynthesis.addEventListener("voiceschanged", fill); }
     pick.addEventListener("change", () => {
       chosen = voices.find((v) => v.voiceURI === pick.value) || null;
-      try { if (chosen) localStorage.setItem("hg-voice", chosen.voiceURI); else localStorage.removeItem("hg-voice"); } catch { /* not saved, still used now */ }
+      try { localStorage.setItem("hg-voice", chosen ? chosen.voiceURI : ""); } catch { /* not saved, still used now */ }
       if (!sound) { sound = true; hear.setAttribute("aria-pressed", "true"); hear.textContent = "Sound on"; }
       say(idx); // hear the new voice say the current line
     });
@@ -164,7 +167,7 @@
     function talk(text) {
       try {
         speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, "")); u.rate = 1.02; u.pitch = .9; if (chosen) { u.voice = chosen; u.lang = chosen.lang; }
+        const u = new SpeechSynthesisUtterance(text.replace(/[“”]/g, "")); u.rate = .96; u.pitch = .82; if (chosen) { u.voice = chosen; u.lang = chosen.lang; }
         u.onboundary = (ev) => { if (ev.name && ev.name !== "word") return; lastBoundary = Date.now(); if (shown < words.length) show(shown + 1); flare(.9); };
         u.onend = () => { if (!alive) return; show(words.length); clearTimeout(timer); timer = setTimeout(() => say(idx + 1), 2600); };
         speechSynthesis.speak(u);

@@ -1,0 +1,75 @@
+// Builds the public HeyGrok at princellama.com/heygrok (a static page in Princellama/princellama.github.io).
+// Usage: node tools/heygrok-site.js <notes.md> <study.json> <media dir> <site repo>/heygrok
+//   notes.md   the Curious Conversations page as Notion markdown (## headings, <b>Label:</b> paragraphs, - bullets)
+//   study.json the Parli rows: Name, Big idea, Hook, Picture[], Quiz[], Rabbit holes[], media[] (file names)
+// Public on purpose (Eric chose it, 26 Dec 2026). Left out: Reflections, quiz scores, Worth tightening, Notion links.
+const fs = require("fs"), path = require("path");
+const { parseNotes, keyOf } = require("../parli-parse");
+const [notesMd, studyJson, mediaDir, out] = process.argv.slice(2);
+if (!out) { console.error("usage: node tools/heygrok-site.js notes.md study.json mediaDir outDir"); process.exit(1); }
+
+// Notion markdown -> the block list parseNotes reads
+const runs = (line) => {
+  const out = []; let rest = line;
+  while (rest) {
+    const m = rest.match(/<b>(.*?)<\/b>/);
+    if (!m) { out.push({ text: rest, bold: false }); break; }
+    if (m.index) out.push({ text: rest.slice(0, m.index), bold: false });
+    out.push({ text: m[1], bold: true }); rest = rest.slice(m.index + m[0].length);
+  }
+  return out.map((r) => ({ ...r, text: r.text.replace(/\\([\\^$*_~\[\]])/g, "$1") }));
+};
+const blocks = fs.readFileSync(notesMd, "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && l !== "---").map((l) => {
+  if (l.startsWith("## ")) return { type: "heading_2", runs: runs(l.slice(3)) };
+  if (l.startsWith("### ")) return { type: "heading_3", runs: runs(l.slice(4)) };
+  if (l.startsWith("- ")) return { type: "bulleted_list_item", runs: runs(l.slice(2)) };
+  return { type: "paragraph", runs: runs(l) };
+});
+const study = new Map(JSON.parse(fs.readFileSync(studyJson, "utf8")).map((r) => [keyOf(r.Name), r]));
+fs.mkdirSync(path.join(out, "media"), { recursive: true });
+const cap = (n) => { const t = n.replace(/\.(png|gif|jpe?g|webp)$/i, "").replace(/[-_]+/g, " ").trim(); return t.charAt(0).toUpperCase() + t.slice(1); };
+const entries = parseNotes(blocks).map((e) => {
+  const r = study.get(e.key) || {};
+  const media = (r.media || []).filter((f) => fs.existsSync(path.join(mediaDir, f))).map((f) => {
+    fs.copyFileSync(path.join(mediaDir, f), path.join(out, "media", f));
+    return { src: "media/" + f, caption: cap(f), gif: /\.gif$/i.test(f) };
+  });
+  const pictures = [].concat(r.Picture || []).filter(Boolean);
+  return { ...e, big: r["Big idea"] || "", hook: r.Hook || "", pictures, picture: pictures[0] || "", quiz: r.Quiz || [], holes: r["Rabbit holes"] || [], fixes: [], media };
+});
+fs.writeFileSync(path.join(out, "data.json"), JSON.stringify({ section: "Curious Conversations", source: "", entries }, null, 1));
+console.log("entries:", entries.map((e) => `${e.key} (${e.media.length} media, ${e.quiz.length} q)`).join(", "));
+
+// the page and its scripts and styles, copied from Oggi
+const pub = path.join(__dirname, "..", "public"), A = path.join(out, "assets");
+fs.mkdirSync(path.join(A, "fonts"), { recursive: true });
+for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "parli-app.js"]) {
+  let t = fs.readFileSync(path.join(pub, f), "utf8");
+  if (f === "styles.css") t = t.replace(/url\(["']?\/fonts\//g, 'url("fonts/').replace(/fonts\/([^"')]+)["']?\)/g, 'fonts/$1")');
+  fs.writeFileSync(path.join(A, f), t);
+}
+fs.copyFileSync(path.join(pub, "fonts", "fraunces-latin-600-normal.woff2"), path.join(A, "fonts", "fraunces-latin-600-normal.woff2"));
+const css = ["styles", "coach", "libri", "parli", "theme", "heygrok"].map((n) => `  <link rel="stylesheet" href="assets/${n}.css">`).join("\n");
+fs.writeFileSync(path.join(out, "index.html"), `<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07060d">
+  <title>HeyGrok · Curious Conversations</title>
+  <meta name="description" content="Curious Conversations: talks with Grok about primes, atoms, entanglement and AI, with pictures to play with, quizzes and rabbit holes.">
+${css}
+  <script>window.HEYGROK_STATIC = { base: "/heygrok", data: "/heygrok/data.json", owner: "Eric", home: "/", homeName: "Prince Llama" };</script>
+</head>
+<body class="co li pa hg">
+  <header class="co-top"><div class="co-wrap co-bar"><a class="co-back" id="back" href="/">← Prince Llama</a><span class="li-brand">HeyGrok</span></div></header>
+  <main class="co-wrap co-main" id="main"><p class="quiet">One moment…</p></main>
+  <p class="co-toast" id="toast" role="status" aria-live="polite" hidden></p>
+  <script src="assets/heygrok-voice.js"></script>
+  <script src="assets/parli-pictures.js"></script>
+  <script src="assets/heygrok-labs.js"></script>
+  <script src="assets/parli-app.js"></script>
+</body>
+</html>
+`);
+console.log("wrote", out);
