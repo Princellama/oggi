@@ -128,7 +128,7 @@
   }
 
   function onePage(main, e) {
-    main.append(h("h1", { class: "one", text: e.title }), e.date ? h("p", { class: "upd", text: `Last updated ${day(e.date)}` }) : null, e.big ? h("p", { class: "big", text: e.big }) : null);
+    main.append(...[h("h1", { class: "one", text: e.title }), e.date ? h("p", { class: "upd", text: `Last updated ${day(e.date)}` }) : null, e.big ? h("p", { class: "big", text: e.big }) : null].filter(Boolean)); // append() would write a null as the word "null"
     const media = e.media || [], tabs = [picsOf(e).length || media.length ? ["see", "See it"] : null, ["read", "Read"], ["quiz", "Quiz"], ["say", "Say it back"]].filter(Boolean);
     if (!tabs.some((t) => t[0] === S.tab)) S.tab = tabs[0][0];
     main.append(h("div", { class: "tabs" }, tabs.map(([k, t]) => h("button", { type: "button", "aria-pressed": String(S.tab === k), text: t, onclick: () => { S.tab = k; if (k !== "quiz") S.quiz = null; render(); } }))));
@@ -223,7 +223,7 @@
   }
   function quizTab(main, e) {
     if (!e.quiz.length) {
-      main.append(h("p", { class: "empty", text: "No quiz yet for this one." }), ST ? null : claude("Ask Claude to write it, with a diagram and a GIF", `Write the study row for "${e.title}" in my Parli table in Notion (under Second Brain). Read that entry on Curious Conversations (${S.data.source}) and follow the column descriptions: Name, Section, Big idea, Quiz, Worth tightening and Media. For Media, draw one diagram (PNG) and one looping GIF, square, in the dark style of the other rows, and upload them. Check the facts, and keep the options about the same length.`));
+      main.append(h("p", { class: "empty", text: "No quiz yet for this one." }), ST ? "" : claude("Ask Claude to write it, with a diagram and a GIF", `Write the study row for "${e.title}" in my Parli table in Notion (under Second Brain). Read that entry on Curious Conversations (${S.data.source}) and follow the column descriptions: Name, Section, Big idea, Quiz, Worth tightening and Media. For Media, draw one diagram (PNG) and one looping GIF, square, in the dark style of the other rows, and upload them. Check the facts, and keep the options about the same length.`));
       return;
     }
     if (!S.quiz || S.quiz.key !== e.key) {
