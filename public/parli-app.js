@@ -61,13 +61,19 @@
     const newest = es.slice().sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")))[0];
     const lines = [{ text: ST ? `Welcome. ${ST.owner} has ${es.length} conversation${es.length === 1 ? "" : "s"} with Grok saved here.` : `Hey Eric. I'm keeping ${es.length} conversation${es.length === 1 ? "" : "s"} for you.` }, ...shuffle(said).slice(0, 4)];
     if (newest) lines.splice(1, 0, { text: `Newest: ${newest.title}.` + (newest.big ? ` ${newest.big}` : "") });
-    lines.push({ text: "Swipe through the cards below and pick a realm, or let me quiz you on everything." });
+    lines.push({ text: "Pick a realm from the cards below, or let me quiz you on everything." });
     if (window.HeyGrokVoice) S.stops.push(window.HeyGrokVoice.mount(hero, { title: "Curious Conversations", sub: "with Grok", lines }));
     else hero.append(h("h1", { class: "pa-title", text: "Curious Conversations with Grok" }));
     const board = window.HeyGrokBoard && window.HeyGrokBoard.has(es);
-    main.append(h("div", { class: "pa-row" }, h("h2", { text: "The conversations" }), board ? h("button", { class: "btn", type: "button", text: "Quiz me on everything", onclick: () => go(BASE + "/quiz") }) : null));
+    const shelf = h("div"), views = es.length > 1 ? h("div", { class: "hg-views", role: "group", "aria-label": "How to show the conversations" }) : null;
+    // Swipe (the carousel) or Grid, remembered in this browser. Only the shelf is redrawn, so the car keeps talking.
+    let layout = "swipe", stops = []; try { if (localStorage.getItem("hg-layout") === "grid") layout = "grid"; } catch { /* not remembered */ }
+    const clear = () => stops.splice(0).forEach((f) => f()); S.stops.push(clear);
+    const shelve = () => { clear(); shelf.textContent = ""; carousel(shelf, es, layout === "grid", stops); if (views) for (const b of views.children) b.setAttribute("aria-pressed", String(b.dataset.v === layout)); };
+    if (views) views.append(...[["swipe", "Swipe"], ["grid", "Grid"]].map(([v, text]) => h("button", { type: "button", "data-v": v, text, onclick: () => { layout = v; try { localStorage.setItem("hg-layout", v); } catch { /* not remembered */ } shelve(); } })));
+    main.append(h("div", { class: "pa-row" }, h("h2", { text: "The conversations" }), views, board ? h("button", { class: "btn", type: "button", text: "Quiz me on everything", onclick: () => go(BASE + "/quiz") }) : null));
     if (!es.length) main.append(h("p", { class: "empty", text: "Nothing saved yet. Add a heading to the Notion page and it shows up here." }));
-    carousel(main, es);
+    main.append(shelf); shelve();
     if (d.studyDown) main.append(h("p", { class: "empty", text: "The quizzes and pictures didn't load from Notion. The conversations did." }));
     if (d.source) main.append(h("p", { class: "pic-note" }, "New conversations show up here when they're added to ", h("a", { href: d.source, target: "_blank", rel: "noopener", text: "the Notion page" }), "."));
     if (window.HeyGrokInspire) window.HeyGrokInspire.door(main, openKey);
@@ -81,16 +87,16 @@
   const initial = (e) => e.title.replace(/^(the|an?)\s+/i, "").slice(0, 1).toUpperCase();
   // The conversations as a carousel you swipe: each card's art moves (its GIF, its picture acting out the idea, or rings in its colour).
   // Picking one sends the car off down a tunnel of stars into that conversation's realm.
-  function carousel(main, es) {
+  function carousel(main, es, grid, stops) {
     if (!es.length) return;
-    const V = window.HeyGrokVoice, track = h("div", { class: "hg-track", tabindex: "0", role: "list", "aria-label": "Conversations. Swipe, or use the arrow keys." });
+    const V = window.HeyGrokVoice, track = h("div", grid ? { class: "hg-grid", role: "list", "aria-label": "Conversations" } : { class: "hg-track", tabindex: "0", role: "list", "aria-label": "Conversations. Swipe, or use the arrow keys." });
     const cards = es.map((e) => {
       const hue = realm(e), media = e.media || [], gif = media.find((m) => m.gif), still = media.find((m) => !m.gif), pic = pics[picsOf(e)[0]];
       let art;
       if (gif) art = h("img", { src: gif.src, alt: "", loading: "lazy" });
-      else if (pic && pic.loop) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) S.stops.push(pic.loop(art)); }); }
+      else if (pic && pic.loop) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) stops.push(pic.loop(art)); }); }
       else if (still) art = h("img", { src: still.src, alt: "", loading: "lazy", class: "kb" });
-      else if (V && V.orbit) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) S.stops.push(V.orbit(art, initial(e), hue)); }); }
+      else if (V && V.orbit) { art = h("canvas", { "aria-hidden": "true" }); requestAnimationFrame(() => { if (art.isConnected) stops.push(V.orbit(art, initial(e), hue)); }); }
       else art = h("b", { text: initial(e) });
       const card = h("a", { class: "hg-card", role: "listitem", href: addr(BASE + "/" + e.key), style: `--hue:${hue}`, onclick: (ev) => { if (ev.metaKey || ev.ctrlKey) return; ev.preventDefault(); enter(e.key, hue); } },
         h("span", { class: "hg-art" }, art),
@@ -99,6 +105,7 @@
           h("span", { class: "go", text: "Drive in →" })));
       track.append(card); return card;
     });
+    if (grid) return void main.append(track);
     const prev = h("button", { type: "button", "aria-label": "Previous conversation", text: "‹", onclick: () => to(S.slide - 1) });
     const next = h("button", { type: "button", "aria-label": "Next conversation", text: "›", onclick: () => to(S.slide + 1) });
     const count = h("span", { class: "hg-count", "aria-live": "polite" });
@@ -118,7 +125,7 @@
     }
     track.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(shape); }, { passive: true });
     track.addEventListener("keydown", (ev) => { if (ev.key === "ArrowRight") { ev.preventDefault(); to(S.slide + 1); } else if (ev.key === "ArrowLeft") { ev.preventDefault(); to(S.slide - 1); } });
-    addEventListener("resize", shape, { passive: true }); S.stops.push(() => removeEventListener("resize", shape));
+    addEventListener("resize", shape, { passive: true }); stops.push(() => removeEventListener("resize", shape));
     requestAnimationFrame(() => { to(S.slide || 0, true); shape(); });
   }
   function enter(key, hue) {

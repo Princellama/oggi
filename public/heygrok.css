@@ -235,3 +235,17 @@ body.hg .reveal .rv-top { display: flex; align-items: center; justify-content: s
 .peek { position: fixed; z-index: 40; width: 270px; padding: 8px; border-radius: 14px; background: #14111f; border: 1px solid rgba(246, 195, 67, .5); box-shadow: 0 18px 44px rgba(0, 0, 0, .65); pointer-events: none; }
 .peek canvas, .peek img { display: block; width: 100%; height: 252px; object-fit: contain; border-radius: 9px; background: #05040a; }
 .peek p { margin: 8px 4px 2px; font-size: 13.5px; color: var(--ink); }
+
+/* the conversations: Swipe or Grid */
+.hg-views { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(255, 255, 255, .06); border: 1px solid var(--hair); }
+.hg-views button { min-height: 38px; padding: 0 16px; border-radius: 99px; font-size: 14px; font-weight: 600; color: var(--soft); }
+.hg-views button[aria-pressed="true"] { background: rgba(255, 255, 255, .17); color: var(--ink); }
+.hg-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 14px 0 6px; }
+.hg-grid .hg-card, .hg-grid .hg-card + .hg-card { width: auto; margin: 0; border-radius: 18px; box-shadow: 0 10px 24px rgba(0, 0, 0, .45); transition: transform .2s, border-color .2s; }
+.hg-grid .hg-card:hover { transform: translateY(-3px); border-color: var(--hue); }
+.hg-grid .hg-in { padding: 12px 13px 14px; }
+.hg-grid .hg-in .t { font-size: 17px; line-height: 1.16; }
+.hg-grid .hg-in .b, .hg-grid .hg-in .go { display: none; }
+.hg-grid .hg-in .m { margin-top: 9px; }
+@media (min-width: 640px) { .hg-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; } .hg-grid .hg-in .t { font-size: 18.5px; } }
+@media (min-width: 640px) { body.hg .pa-row { gap: 10px 12px; } .hg-views button { padding: 0 12px; } }
