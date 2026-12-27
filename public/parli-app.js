@@ -27,7 +27,7 @@
   // HEYGROK_STATIC: the public copy on princellama.com reads a data.json, keeps quiz scores and Say it back on the visitor's
   // own device, and routes with #key since a static host has no server to answer /heygrok/<key>.
   const ST = window.HEYGROK_STATIC || null;
-  const BASE = ST ? ST.base : "/HeyGrok";
+  const BASE = ST ? ST.base : "/curious";
   const addr = (url) => !ST ? url : url === BASE ? ST.base + "/" : ST.base + "/#" + url.slice(BASE.length + 1);
   const mine = (key) => { try { return JSON.parse(localStorage.getItem("hg-" + key) || "{}"); } catch { return {}; } };
   const keep = (key, o) => { try { localStorage.setItem("hg-" + key, JSON.stringify({ ...mine(key), ...o })); } catch { /* private mode: not kept */ } return o; };
@@ -62,10 +62,10 @@
     const lines = [{ text: ST ? `Welcome. ${ST.owner} has ${es.length} conversation${es.length === 1 ? "" : "s"} with Grok saved here.` : `Hey Eric. I'm keeping ${es.length} conversation${es.length === 1 ? "" : "s"} for you.` }, ...shuffle(said).slice(0, 4)];
     if (newest) lines.splice(1, 0, { text: `Newest: ${newest.title}.` + (newest.big ? ` ${newest.big}` : "") });
     lines.push({ text: "Swipe through the cards below and pick a realm, or let me quiz you on everything." });
-    if (window.HeyGrokVoice) S.stops.push(window.HeyGrokVoice.mount(hero, { title: "HeyGrok", eyebrow: d.section, lines }));
-    else hero.append(h("h1", { class: "pa-title", text: "HeyGrok" }));
-    const all = es.flatMap((e) => e.quiz.map((q) => ({ q, key: e.key, title: e.title })));
-    main.append(h("div", { class: "pa-row" }, h("h2", { text: d.section }), all.length ? h("button", { class: "btn", type: "button", text: "Quiz me on everything", onclick: () => { start(shuffle(all).slice(0, 10), null); S.quiz.all = all; go(BASE + "/quiz"); } }) : null));
+    if (window.HeyGrokVoice) S.stops.push(window.HeyGrokVoice.mount(hero, { title: "Curious Conversations", sub: "with Grok", lines }));
+    else hero.append(h("h1", { class: "pa-title", text: "Curious Conversations with Grok" }));
+    const board = window.HeyGrokBoard && window.HeyGrokBoard.has(es);
+    main.append(h("div", { class: "pa-row" }, h("h2", { text: "The conversations" }), board ? h("button", { class: "btn", type: "button", text: "Quiz me on everything", onclick: () => go(BASE + "/quiz") }) : null));
     if (!es.length) main.append(h("p", { class: "empty", text: "Nothing saved yet. Add a heading to the Notion page and it shows up here." }));
     carousel(main, es);
     if (d.studyDown) main.append(h("p", { class: "empty", text: "The quizzes and pictures didn't load from Notion. The conversations did." }));
@@ -194,7 +194,7 @@
       if (e && !Q.saved) { Q.saved = true; api("POST", `/api/parli/${e.key}/quiz`, { pct, d: today() }).then((r) => Object.assign(e, r)).catch(() => toast("Score not saved to Notion.")); }
       const missed = Q.qs.filter((_, i) => !Q.marks[i]);
       main.append(h("div", { class: "qz score" }, dots(true), h("p", { class: "big", text: `${right} of ${Q.qs.length}` }), h("p", { text: missed.length ? "Here's what to go back to." : "Every one. Now try saying it back in your own words." }),
-        h("div", { class: "co-acts" }, h("button", { class: "textlink", type: "button", text: e ? "Say it back" : "Back to HeyGrok", onclick: () => { S.quiz = null; if (e) { S.tab = "say"; render(); } else go(BASE); } }),
+        h("div", { class: "co-acts" }, h("button", { class: "textlink", type: "button", text: e ? "Say it back" : "Back to the conversations", onclick: () => { S.quiz = null; if (e) { S.tab = "say"; render(); } else go(BASE); } }),
           h("button", { class: "btn", type: "button", text: "Again", onclick: () => { const all = Q.all; start(all ? shuffle(all).slice(0, 10) : Q.list, Q.key); S.quiz.all = all; render(); } }))));
       for (const m of missed) main.append(h("div", { class: "mine-was" }, h("small", { text: m.q }), h("p", { text: m.options.find((o) => o.ok).text })));
       return;
@@ -220,18 +220,18 @@
       claude("Have Claude check it", `I explained "${e.title}" in my own words. Tell me what I got right, what's off, and one question to push me further:\n\n${r.text}`)));
   }
 
-  const keyNow = () => decodeURIComponent(ST ? location.hash.slice(1) : (location.pathname.match(/^\/heygrok\/([^/]+)/i) || [])[1] || "");
+  const keyNow = () => decodeURIComponent(ST ? location.hash.slice(1) : (location.pathname.match(/^\/curious\/([^/]+)/i) || [])[1] || "");
   function render(stay) {
     if (S.stop) { S.stop(); S.stop = null; }
     S.stops.splice(0).forEach((f) => { try { f(); } catch { /* already stopped */ } });
     const main = $("#main"), back = $("#back"), key = keyNow(); main.textContent = "";
-    const e = S.data.entries.find((x) => x.key === key), mixed = key === "quiz" && S.quiz && S.quiz.key === null, I = window.HeyGrokInspire, insp = !e && !!I && I.has(key), deep = insp && key !== "inspired";
+    const e = S.data.entries.find((x) => x.key === key), mixed = key === "quiz" && !!window.HeyGrokBoard && window.HeyGrokBoard.has(S.data.entries), I = window.HeyGrokInspire, insp = !e && !!I && I.has(key), deep = insp && key !== "inspired";
     if (key && !e && !mixed && !insp) history.replaceState(null, "", addr(BASE));
-    const inner = !!(e || mixed || insp), up = deep ? BASE + "/inspired" : BASE; back.textContent = deep ? "← Get inspired" : inner ? "← HeyGrok" : ST ? "← " + ST.homeName : "← Oggi"; back.href = inner ? addr(up) : ST ? ST.home : "/";
+    const inner = !!(e || mixed || insp), up = deep ? BASE + "/inspired" : BASE; back.textContent = deep ? "← Get inspired" : inner ? "← Conversations" : ST ? "← " + ST.homeName : "← Oggi"; back.href = inner ? addr(up) : ST ? ST.home : "/";
     back.onclick = inner ? (ev) => { ev.preventDefault(); go(up); } : null;
-    document.title = (e ? e.title + " · " : insp ? I.titleOf(key) + " · " : "") + (ST ? "HeyGrok" : "HeyGrok · Oggi");
+    document.title = (e ? e.title + " · " : mixed ? "Quiz board · " : insp ? I.titleOf(key) + " · " : "") + (ST ? "Curious Conversations" : "Curious Conversations · Oggi");
     document.body.classList.toggle("in-realm", !!e); if (e) document.body.style.setProperty("--realm", realm(e));
-    if (e) onePage(main, e); else if (mixed) quizRun(main, null); else if (insp) I.page(main, key, openKey); else listPage(main);
+    if (e) onePage(main, e); else if (mixed) S.stops.push(window.HeyGrokBoard.mount(main, S.data.entries, () => go(BASE))); else if (insp) I.page(main, key, openKey); else listPage(main);
     if (!stay && !inner) window.scrollTo(0, 0);
   }
   function go(url) { history.pushState(null, "", addr(url)); S.tab = null; if (url !== BASE + "/quiz") S.quiz = null; render(); window.scrollTo(0, 0); }

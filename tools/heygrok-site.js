@@ -1,5 +1,5 @@
-// Builds the public HeyGrok at princellama.com/heygrok (a static page in Princellama/princellama.github.io).
-// Usage: node tools/heygrok-site.js <notes.md> <study.json> <media dir> <site repo>/heygrok
+// Builds the public Curious Conversations at princellama.com/curious (a static page in Princellama/princellama.github.io).
+// Usage: node tools/heygrok-site.js <notes.md> <study.json> <media dir> <site repo>/curious
 //   notes.md   the Curious Conversations page as Notion markdown (## headings, <b>Label:</b> paragraphs, - bullets)
 //   study.json the Parli rows: Name, Big idea, Hook, Picture[], Quiz[], Rabbit holes[], media[] (file names)
 // Public on purpose (Eric chose it, 26 Dec 2026). Left out: Reflections, quiz scores, Worth tightening, Notion links.
@@ -43,7 +43,7 @@ console.log("entries:", entries.map((e) => `${e.key} (${e.media.length} media, $
 // the page and its scripts and styles, copied from Oggi
 const pub = path.join(__dirname, "..", "public"), A = path.join(out, "assets");
 fs.mkdirSync(path.join(A, "fonts"), { recursive: true });
-for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-inspire.js", "parli-app.js"]) {
+for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-inspire.js", "heygrok-board.js", "parli-app.js"]) {
   let t = fs.readFileSync(path.join(pub, f), "utf8");
   if (f === "styles.css") t = t.replace(/url\(["']?\/fonts\//g, 'url("fonts/').replace(/fonts\/([^"')]+)["']?\)/g, 'fonts/$1")');
   fs.writeFileSync(path.join(A, f), t);
@@ -56,19 +56,20 @@ fs.writeFileSync(path.join(out, "index.html"), `<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07060d">
-  <title>HeyGrok · Curious Conversations</title>
-  <meta name="description" content="Curious Conversations: talks with Grok about primes, atoms, entanglement and AI, with pictures to play with, quizzes and rabbit holes.">
+  <title>Curious Conversations with Grok</title>
+  <meta name="description" content="Curious Conversations with Grok: Eric's talks about primes, atoms, entanglement and AI, with pictures to play with, a quiz board and rabbit holes.">
 ${css}
-  <script>window.HEYGROK_STATIC = { base: "/heygrok", data: "/heygrok/data.json", owner: "Eric", home: "/", homeName: "Prince Llama" };</script>
+  <script>window.HEYGROK_STATIC = { base: "/curious", data: "/curious/data.json", owner: "Eric", home: "/", homeName: "Prince Llama" };</script>
 </head>
 <body class="co li pa hg">
-  <header class="co-top"><div class="co-wrap co-bar"><a class="co-back" id="back" href="/">← Prince Llama</a><span class="li-brand">HeyGrok</span></div></header>
+  <header class="co-top"><div class="co-wrap co-bar"><a class="co-back" id="back" href="/">← Prince Llama</a><span class="li-brand">Curious Conversations</span></div></header>
   <main class="co-wrap co-main" id="main"><p class="quiet">One moment…</p></main>
   <p class="co-toast" id="toast" role="status" aria-live="polite" hidden></p>
   <script src="assets/heygrok-voice.js"></script>
   <script src="assets/parli-pictures.js"></script>
   <script src="assets/heygrok-labs.js"></script>
   <script src="assets/heygrok-inspire.js"></script>
+  <script src="assets/heygrok-board.js"></script>
   <script src="assets/parli-app.js"></script>
 </body>
 </html>

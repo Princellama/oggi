@@ -127,7 +127,7 @@
       say(idx); // hear the new voice say the current line
     });
     host.append(
-      ht("div", { class: "hg-copy" }, opts.eyebrow ? ht("span", { class: "hg-eyebrow", text: opts.eyebrow }) : null, ht("h1", { class: "hg-title" }, ht("b", { text: opts.title || "HeyGrok" }))),
+      ht("div", { class: "hg-copy" }, opts.eyebrow ? ht("span", { class: "hg-eyebrow", text: opts.eyebrow }) : null, ht("h1", { class: "hg-title" + (opts.sub ? " long" : "") }, ht("b", { text: opts.title || "Curious Conversations" }), opts.sub ? ht("span", { class: "with", text: " " + opts.sub }) : null)),
       ht("div", { class: "hg-stage" }, c.el),
       ht("div", { class: "hg-voice" }, line, ht("div", { class: "hg-ctl" }, hear, next, pickBox)));
 

@@ -188,3 +188,35 @@ body.hg .pa a:focus-visible, body.hg .pa button:focus-visible { outline-color: v
 .in-body { flex: 1 1 220px; min-width: 0; }
 .in-note { margin: 0 0 4px; font-size: 16px; line-height: 1.45; color: var(--ink); overflow-wrap: anywhere; white-space: pre-line; }
 .in-undo { margin: 0; color: var(--soft); }
+
+/* the quiz board */
+.bd-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 6px 0 14px; font: 600 18px/1.1 var(--hg-h); color: var(--soft); }
+.bd-head b { font-size: 34px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+.bd .neg { color: #ff7b7b; }
+.bd-grid { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 7px; }
+.bd-cat { display: flex; align-items: center; justify-content: center; min-height: 62px; padding: 6px 3px; text-align: center; font: 700 15px/1.1 var(--hg-h); color: var(--hue); }
+.bd-tile { display: flex; align-items: center; justify-content: center; min-height: 66px; border-radius: 12px; background: color-mix(in srgb, var(--hue) 17%, #0d0b18); border: 1px solid color-mix(in srgb, var(--hue) 50%, transparent); color: var(--ink); font: 700 23px/1 var(--hg-h); font-variant-numeric: tabular-nums; transition: background .15s; }
+button.bd-tile:hover { background: color-mix(in srgb, var(--hue) 38%, #0d0b18); }
+.bd-tile.gone { background: none; border-color: var(--hair); color: var(--grey); font-size: 18px; }
+.bd-tile.gone.r { color: var(--green); } .bd-tile.gone.w { color: #ff7b7b; }
+@media (min-width: 640px) { .bd-grid { gap: 10px; } .bd-cat { font-size: 20px; } .bd-tile { min-height: 78px; font-size: 30px; } }
+@media (max-width: 420px) { .bd-grid[style*="--n:5"] .bd-cat, .bd-grid[style*="--n:6"] .bd-cat { font-size: 13px; } .bd-grid[style*="--n:5"] .bd-tile, .bd-grid[style*="--n:6"] .bd-tile { font-size: 19px; } }
+.bd-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; margin-top: 16px; font-size: 14px; color: var(--soft); }
+.bd-foot .textlink { min-height: 40px; }
+.bd-card { position: relative; overflow: hidden; padding: 22px 20px; border-radius: 18px; background: var(--card); border: 1px solid var(--hair); color: var(--soft); font-size: 16px; }
+.bd-card h2 { margin: 0 0 14px; font: 600 22px/1.3 var(--sans); color: var(--ink); text-wrap: pretty; }
+.bd-card h2.bd-clue { margin-bottom: 18px; font-size: clamp(22px, 5.6vw, 29px); }
+.bd-kick { margin: 0 0 10px; font-weight: 600; color: var(--gold); }
+.bd-time { position: absolute; inset: 0 0 auto; height: 5px; background: rgba(255, 255, 255, .08); }
+.bd-time i { display: block; width: 100%; height: 100%; background: var(--blue); } .bd-time i.low { background: var(--red); }
+.bd-rules { margin: 0 0 6px; padding-left: 20px; } .bd-rules li { margin: 0 0 9px; line-height: 1.45; }
+.bd-best { color: var(--gold); }
+.bd-stake { margin: 4px 0 0; font: 700 46px/1.1 var(--hg-h); color: var(--ink); font-variant-numeric: tabular-nums; }
+.bd-card input[type="range"] { width: 100%; height: 44px; margin: 0; accent-color: var(--gold); }
+.bd-quick { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 4px; }
+.bd-total { margin: 0 0 6px; font: 700 clamp(56px, 18vw, 92px)/1 var(--hg-h); color: var(--gold); }
+
+/* the name is longer now */
+.hg-title.long { font-size: clamp(36px, 10.4vw, 68px); }
+.hg-title .with { display: block; margin-top: 6px; font-size: .68em; color: var(--soft); text-transform: none; }
+@media (max-width: 420px) { body.hg .li-brand { font-size: 15px; } }

@@ -76,7 +76,9 @@ Eric's training, coached by **London** (a former European gymnastics champion in
 - **Talk to London** opens a Claude chat that answers as him, carrying this week's sessions, misses, the last session's sets and the waist check-ins.
 - The program (sessions, rep ranges, increments, cues, swaps, start date) lives in `public/fit-data.js`, not Notion. Exercise ids are stored on every set row, so add a new id rather than reusing one.
 
-## HeyGrok (/HeyGrok, was /parli)
+## Curious Conversations (/curious; was /parli, then /HeyGrok)
+
+Renamed "Curious Conversations with Grok" on 27 Dec 2026; /HeyGrok and /parli links redirect, and the files keep their heygrok-/parli- names. *Quiz me on everything* opens the **quiz board** (`public/heygrok-board.js`): two rounds and a final, points taken away for wrong answers, hidden wager tiles. A conversation gets a column once `BANK` has ten clues for its key, five a round, easiest first.
 
 Conversations worth keeping, added 24 Dec 2026 as Parli, renamed **HeyGrok** on 26 Dec 2026 (old /parli links redirect). Same sign-in; **HeyGrok** in the bottom nav, after Libri. Always dark: a starfield and nebula behind every view (`public/heygrok.css`, `public/heygrok-voice.js`), and on the main page a car whose red light bar sweeps and "talks" a few lines (a hello, the newest talk, Eric's own words), each word flaring the bar from the middle out. Sound is off until **Hear it** is tapped (the browser's own speech voice); **Voice** lists every voice the device has, English first, and remembers the pick on that device (localStorage `hg-voice`). Reduced motion holds it still. The conversations sit in a swipe carousel (3D turn, arrow keys, ‹ › buttons); each card's art moves: its first GIF from Media, else its picture's `loop`, else a still Media image slowly zooming, else rings in its realm colour. Each conversation has a realm colour by its place in the list; picking a card sends the car down a star tunnel into a portal of that colour, and the talk opens tinted in it. The API, the Notion table and the script names stay `parli`. First section: **Curious Conversations**, Eric's talks with Grok.
 
