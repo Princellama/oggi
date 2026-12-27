@@ -1,6 +1,7 @@
 // Turns the Curious Conversations page into conversations, and reads the small text formats in the Parli table.
 // Tolerant on purpose: Grok writes the page, and its layout drifts from one entry to the next.
-const DATE = /\(\s*(?:updated\s+|added\s+)?([A-Z][a-z]+ \d{1,2},? \d{4})\s*\)\s*$/i;
+// The date closes the heading: "Title (updated December 21, 2026)", or "Title — Dec 21, 2026" as in Grok's schema.
+const DATE = /\s*(?:\(\s*(?:updated\s+|added\s+)?|\s[—–-]\s+)([A-Z][a-z]+ \d{1,2},? \d{4})\s*\)?\s*$/i;
 
 const cleanTitle = (t) => String(t || "").replace(DATE, "").replace(/^\s*\d+[.)]\s*/, "").trim();
 const keyOf = (t) => cleanTitle(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);

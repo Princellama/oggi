@@ -68,6 +68,7 @@
     carousel(main, es);
     if (d.studyDown) main.append(h("p", { class: "empty", text: "The quizzes and pictures didn't load from Notion. The conversations did." }));
     if (d.source) main.append(h("p", { class: "pic-note" }, "New conversations show up here when they're added to ", h("a", { href: d.source, target: "_blank", rel: "noopener", text: "the Notion page" }), "."));
+    if (window.HeyGrokInspire) window.HeyGrokInspire.mount(main);
   }
 
   // Each conversation has its own realm colour, kept by its place in the list.

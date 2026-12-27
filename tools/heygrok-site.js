@@ -43,7 +43,7 @@ console.log("entries:", entries.map((e) => `${e.key} (${e.media.length} media, $
 // the page and its scripts and styles, copied from Oggi
 const pub = path.join(__dirname, "..", "public"), A = path.join(out, "assets");
 fs.mkdirSync(path.join(A, "fonts"), { recursive: true });
-for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "parli-app.js"]) {
+for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-inspire.js", "parli-app.js"]) {
   let t = fs.readFileSync(path.join(pub, f), "utf8");
   if (f === "styles.css") t = t.replace(/url\(["']?\/fonts\//g, 'url("fonts/').replace(/fonts\/([^"')]+)["']?\)/g, 'fonts/$1")');
   fs.writeFileSync(path.join(A, f), t);
@@ -68,6 +68,7 @@ ${css}
   <script src="assets/heygrok-voice.js"></script>
   <script src="assets/parli-pictures.js"></script>
   <script src="assets/heygrok-labs.js"></script>
+  <script src="assets/heygrok-inspire.js"></script>
   <script src="assets/parli-app.js"></script>
 </body>
 </html>
