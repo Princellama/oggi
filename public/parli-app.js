@@ -45,6 +45,8 @@
   const deal = (list) => shuffle(list).map(({ q, key, title }) => { const o = shuffle(q.options.map((text, i) => ({ text, ok: i === q.answer }))); return { q: q.q, why: q.why || "", options: o, key, title }; });
   const start = (list, key) => { S.quiz = { key, list, qs: deal(list), i: 0, marks: [], picked: null }; };
 
+  // For Get inspired (heygrok-inspire.js), whose pages live beside the conversations.
+  const openKey = (key) => go(BASE + "/" + key); openKey.href = (key) => addr(BASE + "/" + key);
   function listPage(main) {
     const d = S.data, es = d.entries;
     const hero = h("section", { class: "hg-hero" }); main.append(hero);
@@ -68,7 +70,7 @@
     carousel(main, es);
     if (d.studyDown) main.append(h("p", { class: "empty", text: "The quizzes and pictures didn't load from Notion. The conversations did." }));
     if (d.source) main.append(h("p", { class: "pic-note" }, "New conversations show up here when they're added to ", h("a", { href: d.source, target: "_blank", rel: "noopener", text: "the Notion page" }), "."));
-    if (window.HeyGrokInspire) window.HeyGrokInspire.mount(main);
+    if (window.HeyGrokInspire) window.HeyGrokInspire.door(main, openKey);
   }
 
   // Each conversation has its own realm colour, kept by its place in the list.
@@ -223,13 +225,13 @@
     if (S.stop) { S.stop(); S.stop = null; }
     S.stops.splice(0).forEach((f) => { try { f(); } catch { /* already stopped */ } });
     const main = $("#main"), back = $("#back"), key = keyNow(); main.textContent = "";
-    const e = S.data.entries.find((x) => x.key === key), mixed = key === "quiz" && S.quiz && S.quiz.key === null;
-    if (key && !e && !mixed) history.replaceState(null, "", addr(BASE));
-    const inner = !!(e || mixed); back.textContent = inner ? "← HeyGrok" : ST ? "← " + ST.homeName : "← Oggi"; back.href = inner ? addr(BASE) : ST ? ST.home : "/";
-    back.onclick = inner ? (ev) => { ev.preventDefault(); go(BASE); } : null;
-    document.title = (e ? e.title + " · " : "") + (ST ? "HeyGrok" : "HeyGrok · Oggi");
+    const e = S.data.entries.find((x) => x.key === key), mixed = key === "quiz" && S.quiz && S.quiz.key === null, I = window.HeyGrokInspire, insp = !e && !!I && I.has(key), deep = insp && key !== "inspired";
+    if (key && !e && !mixed && !insp) history.replaceState(null, "", addr(BASE));
+    const inner = !!(e || mixed || insp), up = deep ? BASE + "/inspired" : BASE; back.textContent = deep ? "← Get inspired" : inner ? "← HeyGrok" : ST ? "← " + ST.homeName : "← Oggi"; back.href = inner ? addr(up) : ST ? ST.home : "/";
+    back.onclick = inner ? (ev) => { ev.preventDefault(); go(up); } : null;
+    document.title = (e ? e.title + " · " : insp ? I.titleOf(key) + " · " : "") + (ST ? "HeyGrok" : "HeyGrok · Oggi");
     document.body.classList.toggle("in-realm", !!e); if (e) document.body.style.setProperty("--realm", realm(e));
-    if (e) onePage(main, e); else if (mixed) quizRun(main, null); else listPage(main);
+    if (e) onePage(main, e); else if (mixed) quizRun(main, null); else if (insp) I.page(main, key, openKey); else listPage(main);
     if (!stay && !inner) window.scrollTo(0, 0);
   }
   function go(url) { history.pushState(null, "", addr(url)); S.tab = null; if (url !== BASE + "/quiz") S.quiz = null; render(); window.scrollTo(0, 0); }
