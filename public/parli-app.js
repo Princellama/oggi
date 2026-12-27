@@ -165,11 +165,57 @@
     }
     return fig;
   }
+  // Phrases in the notes that open a picture (Reveals in the Parli table). Tap for the real thing under the paragraph;
+  // on a computer, resting the pointer on one shows a small moving preview first.
+  function revealer(e) {
+    const left = (e.reveals || []).map((r) => {
+      const m = (e.media || []).find((x) => decodeURIComponent(x.src).toLowerCase().includes(r.show.toLowerCase() + "."));
+      return m || pics[r.show] ? { ...r, media: m } : null;
+    }).filter(Boolean);
+    let open = null, tip = null, wait = 0;
+    const hush = () => { clearTimeout(wait); if (tip) { tip.stop(); tip.box.remove(); tip = null; } };
+    const shut = () => { if (!open) return; open.stop(); open.box.remove(); open.word.setAttribute("aria-expanded", "false"); open = null; };
+    S.stops.push(() => { hush(); shut(); });
+    const canHover = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    function peek(word, r) {
+      const at = word.getClientRects()[0], pic = pics[r.show]; if (!at) return;
+      const art = r.media ? h("img", { src: r.media.src, alt: "" }) : h("canvas"), box = h("div", { class: "peek", "aria-hidden": "true" }, art, h("p", { text: r.note || "Click to open" }));
+      document.body.append(box);
+      const w = box.offsetWidth, t = at.top - box.offsetHeight - 10;
+      box.style.left = Math.max(10, Math.min(innerWidth - w - 10, at.left + at.width / 2 - w / 2)) + "px"; box.style.top = (t > 60 ? t : at.bottom + 10) + "px";
+      tip = { box, stop: !r.media && pic.loop ? pic.loop(art) : (!r.media && pic.thumb && pic.thumb(art), () => {}) };
+    }
+    function toggle(word, r, host) {
+      hush(); const same = open && open.word === word; shut(); if (same) return;
+      const box = h("div", { class: "reveal", role: "region", "aria-label": r.note || r.find }), body = h("div");
+      box.append(h("p", { class: "rv-top" }, h("b", { text: r.note || r.find }), h("button", { class: "textlink", type: "button", text: "Close", onclick: () => { shut(); word.focus(); } })), body);
+      if (host.tagName === "LI") host.append(box); else host.after(box);
+      let stop = () => {}; if (r.media) body.append(figure(r.media)); else stop = pics[r.show].mount(body) || stop;
+      open = { word, box, stop }; word.setAttribute("aria-expanded", "true");
+    }
+    // Fills el with the text, turning the first match of each phrase into something to tap.
+    return (el, text) => {
+      let rest = text;
+      for (;;) {
+        let hit = null; for (const r of left) { const i = rest.indexOf(r.find); if (i >= 0 && (!hit || i < hit.i)) hit = { r, i }; }
+        if (!hit) break;
+        const { r, i } = hit; left.splice(left.indexOf(r), 1);
+        const word = h("span", { class: "term", role: "button", tabindex: "0", "aria-expanded": "false", text: r.find, onclick: () => toggle(word, r, el),
+          onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); toggle(word, r, el); } else if (ev.key === "Escape") { hush(); shut(); } } });
+        if (canHover) { word.addEventListener("mouseenter", () => { if (!open || open.word !== word) { hush(); wait = setTimeout(() => peek(word, r), 180); } }); word.addEventListener("mouseleave", hush); }
+        el.append(rest.slice(0, i), word); rest = rest.slice(i + r.find.length);
+      }
+      el.append(rest); return el;
+    };
+  }
   function read(main, e) {
+    const fill = revealer(e), many = (e.reveals || []).length;
+    if (e.intro) main.append(h("section", { class: "lede" }, e.intro.kind ? h("h2", { text: e.intro.kind }) : null, h("p", { text: e.intro.text })));
+    if (many) main.append(h("p", { class: "term-hint" }, "Tap any ", h("span", { class: "term", text: "underlined words" }), " to see them in action."));
     if (e.quotes.length) main.append(h("blockquote", { class: "said" }, e.quotes.map((q) => h("p", { text: `“${q}”` }))));
     for (const p of e.parts) {
       const box = h("section", { class: "part" }, p.label ? h("h3", { text: p.label }) : null); let ul = null;
-      for (const b of p.body) { if (b.li) { if (!ul) box.append(ul = h("ul")); ul.append(h("li", { text: b.t })); } else { ul = null; box.append(h("p", { text: b.t })); } }
+      for (const b of p.body) { if (b.li) { if (!ul) box.append(ul = h("ul")); ul.append(fill(h("li"), b.t)); } else { ul = null; const para = h("p"); box.append(para); fill(para, b.t); } }
       if (/open thread/i.test(p.label) && S.data.source) box.append(claude("Pick this up with Claude", `Let's continue my conversation on "${e.title}" from my Notion page Curious Conversations (${S.data.source}). Read that entry first. The open thread was: ${p.body.map((b) => b.t).join(" ")}`));
       main.append(box);
     }

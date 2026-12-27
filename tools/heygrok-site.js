@@ -1,10 +1,10 @@
 // Builds the public Curious Conversations at princellama.com/curious (a static page in Princellama/princellama.github.io).
 // Usage: node tools/heygrok-site.js <notes.md> <study.json> <media dir> <site repo>/curious
 //   notes.md   the Curious Conversations page as Notion markdown (## headings, <b>Label:</b> paragraphs, - bullets)
-//   study.json the Parli rows: Name, Big idea, Hook, Picture[], Quiz[], Rabbit holes[], media[] (file names)
+//   study.json the Parli rows: Name, Big idea, Hook, Picture[], Quiz[], Rabbit holes[], Intro, Reveals[], media[] (file names)
 // Public on purpose (Eric chose it, 26 Dec 2026). Left out: Reflections, quiz scores, Worth tightening, Notion links.
 const fs = require("fs"), path = require("path");
-const { parseNotes, keyOf } = require("../parli-parse");
+const { parseNotes, keyOf, parseIntro } = require("../parli-parse");
 const [notesMd, studyJson, mediaDir, out] = process.argv.slice(2);
 if (!out) { console.error("usage: node tools/heygrok-site.js notes.md study.json mediaDir outDir"); process.exit(1); }
 
@@ -35,7 +35,7 @@ const entries = parseNotes(blocks).map((e) => {
     return { src: "media/" + f, caption: cap(f), gif: /\.gif$/i.test(f) };
   });
   const pictures = [].concat(r.Picture || []).filter(Boolean);
-  return { ...e, big: r["Big idea"] || "", hook: r.Hook || "", pictures, picture: pictures[0] || "", quiz: r.Quiz || [], holes: r["Rabbit holes"] || [], fixes: [], media };
+  return { ...e, big: r["Big idea"] || "", hook: r.Hook || "", pictures, picture: pictures[0] || "", quiz: r.Quiz || [], holes: r["Rabbit holes"] || [], intro: parseIntro(r.Intro), reveals: r.Reveals || [], fixes: [], media };
 });
 fs.writeFileSync(path.join(out, "data.json"), JSON.stringify({ section: "Curious Conversations", source: "", entries }, null, 1));
 console.log("entries:", entries.map((e) => `${e.key} (${e.media.length} media, ${e.quiz.length} q)`).join(", "));
@@ -43,7 +43,7 @@ console.log("entries:", entries.map((e) => `${e.key} (${e.media.length} media, $
 // the page and its scripts and styles, copied from Oggi
 const pub = path.join(__dirname, "..", "public"), A = path.join(out, "assets");
 fs.mkdirSync(path.join(A, "fonts"), { recursive: true });
-for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-inspire.js", "heygrok-board.js", "parli-app.js"]) {
+for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-webb.js", "heygrok-inspire.js", "heygrok-board.js", "parli-app.js"]) {
   let t = fs.readFileSync(path.join(pub, f), "utf8");
   if (f === "styles.css") t = t.replace(/url\(["']?\/fonts\//g, 'url("fonts/').replace(/fonts\/([^"')]+)["']?\)/g, 'fonts/$1")');
   fs.writeFileSync(path.join(A, f), t);
@@ -68,6 +68,7 @@ ${css}
   <script src="assets/heygrok-voice.js"></script>
   <script src="assets/parli-pictures.js"></script>
   <script src="assets/heygrok-labs.js"></script>
+  <script src="assets/heygrok-webb.js"></script>
   <script src="assets/heygrok-inspire.js"></script>
   <script src="assets/heygrok-board.js"></script>
   <script src="assets/parli-app.js"></script>

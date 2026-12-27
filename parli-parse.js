@@ -66,6 +66,11 @@ function parseHoles(s) {
     return Array.isArray(a) ? a.filter((x) => x && x.title && x.hook).map((x) => ({ title: String(x.title), hook: String(x.hook), try: String(x.try || "") })) : [];
   } catch { return []; }
 }
+// Intro: "The kind of opening | the opening itself". Reveals: [{find, show, note}], a phrase in the notes and the picture it opens.
+function parseIntro(s) { const m = String(s || "").match(/^([^|]{2,60})\|\s*([\s\S]+)$/); return m ? { kind: m[1].trim(), text: m[2].trim() } : String(s || "").trim() ? { kind: "", text: String(s).trim() } : null; }
+function parseReveals(s) {
+  try { const a = JSON.parse(s || "[]"); return Array.isArray(a) ? a.filter((x) => x && x.find && x.show).map((x) => ({ find: String(x.find), show: String(x.show), note: String(x.note || "") })) : []; } catch { return []; }
+}
 const parseReflections = (s) => String(s || "").split("\n").map((l) => l.match(/^(\d{4}-\d{2}-\d{2}) · (.+)$/)).filter(Boolean).map((m) => ({ day: m[1], text: m[2] }));
 const addLine = (prev, day, text) => [String(prev || "").trim(), `${day} · ${String(text).replace(/\s+/g, " ").trim()}`].filter(Boolean).join("\n");
-module.exports = { parseNotes, keyOf, parseQuiz, parseHoles, parseReflections, addLine };
+module.exports = { parseNotes, keyOf, parseQuiz, parseHoles, parseIntro, parseReveals, parseReflections, addLine };
