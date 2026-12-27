@@ -76,7 +76,7 @@
   const off = document.createElement("canvas"); off.width = off.height = N;
   function drawField(cv, f) {
     const { g, w, h } = fit(cv), o = off.getContext("2d"), im = o.createImageData(N, N), s = Math.min(w, h);
-    for (let k = 0; k < N * N; k++) { const v = f.hrs ? Math.max(0, Math.min(1, ((f.sum[k] / f.hrs - SKY) + .035) / .22)) : 0, q = Math.min(1, model.m[k] / .03) * Math.min(1, model.m[k] * Math.sqrt(f.hrs)); // colour only once it stands out for (let i = 0; i < 3; i++) im.data[k * 4 + i] = 8 + v * (q * model.c[k * 3 + i] + (1 - q) * 150); im.data[k * 4 + 3] = 255; }
+    for (let k = 0; k < N * N; k++) { const v = f.hrs ? Math.max(0, Math.min(1, ((f.sum[k] / f.hrs - SKY) + .035) / .22)) : 0, q = Math.min(1, model.m[k] / .03) * Math.min(1, model.m[k] * Math.sqrt(f.hrs)); for (let i = 0; i < 3; i++) im.data[k * 4 + i] = 8 + v * (q * model.c[k * 3 + i] + (1 - q) * 150); im.data[k * 4 + 3] = 255; }
     o.putImageData(im, 0, 0); g.imageSmoothingEnabled = false; g.fillStyle = "#05040a"; g.fillRect(0, 0, w, h); g.drawImage(off, (w - s) / 2, (h - s) / 2, s, s);
     return { g, x0: (w - s) / 2, y0: (h - s) / 2, u: s / N };
   }
