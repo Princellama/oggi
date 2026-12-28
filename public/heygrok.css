@@ -200,7 +200,7 @@ button.bd-tile:hover { background: color-mix(in srgb, var(--hue) 38%, #0d0b18); 
 .bd-tile.gone { background: none; border-color: var(--hair); color: var(--grey); font-size: 18px; }
 .bd-tile.gone.r { color: var(--green); } .bd-tile.gone.w { color: #ff7b7b; }
 @media (min-width: 640px) { .bd-grid { gap: 10px; } .bd-cat { font-size: 20px; } .bd-tile { min-height: 78px; font-size: 30px; } }
-@media (max-width: 420px) { .bd-grid[style*="--n:5"] .bd-cat, .bd-grid[style*="--n:6"] .bd-cat { font-size: 13px; } .bd-grid[style*="--n:5"] .bd-tile, .bd-grid[style*="--n:6"] .bd-tile { font-size: 19px; } }
+@media (max-width: 420px) { .bd-grid[style*="--n:5"] .bd-cat, .bd-grid[style*="--n:6"] .bd-cat { font-size: 13px; } .bd-grid[style*="--n:6"] .bd-cat { font-size: 11px; letter-spacing: -.01em; } .bd-grid[style*="--n:5"] .bd-tile, .bd-grid[style*="--n:6"] .bd-tile { font-size: 19px; } }
 .bd-foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 18px; margin-top: 16px; font-size: 14px; color: var(--soft); }
 .bd-foot .textlink { min-height: 40px; }
 .bd-card { position: relative; overflow: hidden; padding: 22px 20px; border-radius: 18px; background: var(--card); border: 1px solid var(--hair); color: var(--soft); font-size: 16px; }

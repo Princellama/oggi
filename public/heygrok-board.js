@@ -72,13 +72,39 @@
       ["Giant dishes in California, Spain and Australia make up this NASA system for talking to Webb.", "What is", "the Deep Space Network", "the Very Large Array", "the Event Horizon Telescope", "the Square Kilometre Array", "Three sites around the globe keep a dish facing the sky all day."],
       ["Under the coating, Webb's mirrors are made of this light, stiff metal.", "What is", "beryllium", "titanium", "aluminum", "magnesium", "It holds its shape at about minus 233 °C."],
     ]] },
+    "investing-as-a-cloud-of-possible-futures": { name: "Investing", rounds: [[
+      ["A loan to a company or government that pays you interest.", "What is a", "bond", "stock", "option", "dividend", "Its cloud is a narrow peak: you mostly get what's on the label."],
+      ["Owning a small slice of a company.", "What is a", "stock", "bond", "certificate of deposit", "mortgage", "Its cloud is wider than a bond's: more downside, more upside."],
+      ["Spreading money across many investments so no single one sinks you.", "What is", "diversification", "leverage", "rebalancing", "dollar-cost averaging", "Independent clouds cancel each other's wild edges."],
+      ["Its cloud is a huge spike at a total loss, plus a thin wisp toward a jackpot.", "What is a", "lottery ticket", "savings bond", "index fund", "gift card", "Almost every ticket ends at zero."],
+      ["The bell-shaped curve that a bond's year-to-year returns roughly follow.", "What is the", "normal distribution", "exponential distribution", "uniform distribution", "Poisson distribution", "It's the tight bell in Grok's first panel."],
+    ], [
+      ["In 1952 this economist showed that mixing investments can cut the swings without cutting the average.", "Who is", "Harry Markowitz", "Milton Friedman", "John Maynard Keynes", "Benjamin Graham", "It won him a share of the 1990 Nobel Prize."],
+      ["Nassim Taleb's name for a rare, high-impact event that nobody's averages warned about.", "What is a", "black swan", "white elephant", "red herring", "dead cat bounce", "Europeans used the phrase for the impossible until black swans turned up in Australia in 1697."],
+      ["This hedge fund, with two Nobel winners as partners, lost about $4.6 billion in a few months of 1998.", "What is", "Long-Term Capital Management", "Bear Stearns", "Enron", "Lehman Brothers", "Markets moved in ways its models treated as almost impossible."],
+      ["How spread out a cloud of returns is; its square root is the standard deviation.", "What is the", "variance", "median", "skewness", "correlation", "A bond has a small one. A single biotech has a huge one."],
+      ["Win 50% on heads, lose 40% on tails: the average flip gains this much, yet most players end up poorer.", "What is", "5%", "10%", "0%", "−5%", "One head and one tail leave you at 1.5 × 0.6 = 0.9 of where you started."],
+    ]] },
+    "special-relativity-light-simultaneity-and-spacetime": { name: "Relativity", rounds: [[
+      ["Its speed, about 300,000 km per second, is the same for every observer.", "What is", "light", "sound", "a bullet train", "the Earth's orbit", "Holding that fixed is what makes time and space flex."],
+      ["Einstein's thought experiment has lightning strike both ends of this.", "What is a", "train", "rocket", "bridge", "ship", "The platform sees the strikes together; the train sees the front one first."],
+      ["Moving clocks tick slower. This is its name.", "What is", "time dilation", "length contraction", "the Doppler effect", "redshift", "At 99% of light speed, a year at home is about 51 days on the ship."],
+      ["In 1905 Einstein was working in this kind of office in Bern.", "What is a", "patent office", "post office", "bank", "university library", "He published special relativity that year."],
+      ["In E = mc², c stands for this.", "What is", "the speed of light", "the speed of sound", "the charge of an electron", "the pull of gravity", "Squared, it turns a little mass into a lot of energy."],
+    ], [
+      ["The Greek letter for the Lorentz factor, which equals 1 when you're standing still.", "What is", "gamma", "lambda", "delta", "sigma", "γ = 1 / √(1 − v²/c²)."],
+      ["Made by cosmic rays about 15 km up, these particles reach the ground only because their clocks run slow.", "What are", "muons", "neutrinos", "photons", "protons", "A muon lives about 2.2 microseconds."],
+      ["Without relativity corrections, this system's positions would drift about 10 km a day.", "What is", "GPS", "radar", "sonar", "LORAN", "The satellite clocks are set to cancel a net 38 microseconds a day."],
+      ["In 1971 Joseph Hafele and Richard Keating flew these around the world on passenger jets.", "What are", "atomic clocks", "gyroscopes", "pendulum clocks", "telescopes", "Flying east and flying west, they came back out of step with the clocks left behind."],
+      ["Observers moving past each other can disagree about this, but never about the speed of light.", "What is", "which events happen at the same time", "the order of cause and effect", "the laws of physics", "whether light is moving", "That's the relativity of simultaneity. Cause still always comes before effect."],
+    ]] },
   };
   const FINALS = [
     { cat: "Million-dollar problems", c: ["The first Millennium Prize Problem to be solved. The man who solved it turned the money down.", "What is", "the Poincaré conjecture", "the Hodge conjecture", "the Birch and Swinnerton-Dyer conjecture", "P versus NP", "Grigori Perelman solved it, then refused the prize in 2010."] },
     { cat: "Nobel Prizes", c: ["The 2022 physics prize went to experiments on this, which had bothered Einstein.", "What is", "quantum entanglement", "the Higgs boson", "gravitational waves", "dark energy", "Aspect, Clauser and Zeilinger shared it."] },
     { cat: "Words in physics", c: ["Physics took the spelling of “quark” from this James Joyce book.", "What is", "Finnegans Wake", "Ulysses", "Dubliners", "A Portrait of the Artist as a Young Man", "Murray Gell-Mann liked its line about three quarks."] },
   ];
-  const HUES = ["#9b6bff", "#3cc8ff", "#ff6b6b", "#f6c343", "#3ee08f", "#ff7ac8"], KEY = "hgboard", SECS = 30;
+  const HUES = ["#9b6bff", "#3cc8ff", "#ff6b6b", "#f6c343", "#3ee08f", "#ff7ac8"], KEY = "hgboard", SECS = 30, COLS = 6;
   const pts = (r, i) => (i + 1) * 200 * (r + 1), num = (n) => (n < 0 ? "−" : "") + Math.abs(n).toLocaleString("en-US");
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   function h(tag, attrs, ...kids) {
@@ -96,13 +122,17 @@
 
   // el: where to draw. entries: the conversations on this page. home(): back to the main page. Returns stop().
   function mount(el, entries, home) {
-    const cols = colsFor(entries); let tick = 0;
+    // At most six columns fit a phone, so with more conversations each new game deals six of them at random.
+    const all = colsFor(entries), pick = () => all.length <= COLS ? all : shuffle(all).slice(0, COLS).sort((a, b) => all.indexOf(a) - all.indexOf(b));
+    let cols = all, tick = 0;
     const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch { return {}; } };
-    let mem = read(), G = mem.game && mem.game.v === 1 && String(mem.game.cols) === String(cols) ? mem.game : null;
+    let mem = read(), G = mem.game && mem.game.v === 1 && Array.isArray(mem.game.cols) && mem.game.cols.length === Math.min(COLS, all.length) && mem.game.cols.every((k) => all.includes(k)) ? mem.game : null;
+    if (G) cols = G.cols;
     const save = () => { mem = { ...mem, game: G }; try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch { /* private mode: lasts until the page closes */ } };
     const clue = () => G.open.final != null ? FINALS[G.open.final].c : BANK[G.open.k].rounds[G.round][G.open.i];
     function deal() {
       // Wager tiles hide below the easiest row, in different columns.
+      cols = pick();
       const spots = (r, n) => shuffle(cols).slice(0, n).map((k) => `${r}|${k}|${1 + Math.floor(Math.random() * 4)}`);
       G = { v: 1, cols, round: 0, score: 0, done: {}, right: 0, wrong: 0, wild: [...spots(0, 1), ...spots(1, 2)], open: null, phase: "board" }; save(); draw();
     }

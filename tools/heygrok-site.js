@@ -19,7 +19,16 @@ const runs = (line) => {
   }
   return out.map((r) => ({ ...r, text: r.text.replace(/\\([\\^$*_~\[\]])/g, "$1") }));
 };
-const blocks = fs.readFileSync(notesMd, "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && l !== "---").map((l) => {
+// Grok's newer entries carry pictures, callouts, tables, display maths and outside links: keep the words, drop the rest.
+const tidy = (lines) => { const out = []; let math = null;
+  for (const l of lines) {
+    if (l === "$$") { if (math) { out.push(math.join(" ").replace(/\\gamma/g, "γ").replace(/\\frac\{1\}\{\\sqrt\{([^}]*)\}\}/g, "1 / √($1)").replace(/\^2/g, "²").replace(/[{}\\]/g, "").replace(/ - /g, " − ").replace(/\s+/g, " ").trim()); math = null; } else math = []; continue; }
+    if (math) { math.push(l); continue; }
+    if (/^<\/?(callout|image|embed|file|video)\b/.test(l) || /^\|/.test(l) || /^\[[^\]]+\]\([^)]+\)\s*(—.*)?$/.test(l)) continue;
+    out.push(l.replace(/<\/?code>/g, ""));
+  }
+  return out; };
+const blocks = tidy(fs.readFileSync(notesMd, "utf8").split(/\r?\n/).map((l) => l.trim())).filter((l) => l && l !== "---").map((l) => {
   if (l.startsWith("## ")) return { type: "heading_2", runs: runs(l.slice(3)) };
   if (l.startsWith("### ")) return { type: "heading_3", runs: runs(l.slice(4)) };
   if (l.startsWith("- ")) return { type: "bulleted_list_item", runs: runs(l.slice(2)) };
@@ -43,7 +52,7 @@ console.log("entries:", entries.map((e) => `${e.key} (${e.media.length} media, $
 // the page and its scripts and styles, copied from Oggi
 const pub = path.join(__dirname, "..", "public"), A = path.join(out, "assets");
 fs.mkdirSync(path.join(A, "fonts"), { recursive: true });
-for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-webb.js", "heygrok-inspire.js", "heygrok-board.js", "parli-app.js"]) {
+for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-webb.js", "heygrok-clouds.js", "heygrok-inspire.js", "heygrok-board.js", "parli-app.js"]) {
   let t = fs.readFileSync(path.join(pub, f), "utf8");
   if (f === "styles.css") t = t.replace(/url\(["']?\/fonts\//g, 'url("fonts/').replace(/fonts\/([^"')]+)["']?\)/g, 'fonts/$1")');
   fs.writeFileSync(path.join(A, f), t);
@@ -69,6 +78,7 @@ ${css}
   <script src="assets/parli-pictures.js"></script>
   <script src="assets/heygrok-labs.js"></script>
   <script src="assets/heygrok-webb.js"></script>
+  <script src="assets/heygrok-clouds.js"></script>
   <script src="assets/heygrok-inspire.js"></script>
   <script src="assets/heygrok-board.js"></script>
   <script src="assets/parli-app.js"></script>
