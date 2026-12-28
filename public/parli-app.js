@@ -162,6 +162,7 @@
   function figure(m) {
     const img = h("img", { src: m.src, alt: m.caption, loading: "lazy", width: 900, height: 900 }), cap = h("figcaption", null, h("span", { text: m.caption }));
     const fig = h("figure", { class: "media" }, img, cap);
+    if (!m.gif) cap.append(h("a", { class: "textlink", href: m.src, target: "_blank", rel: "noopener", text: "Open full size" })); // pinch to zoom on a phone
     img.addEventListener("error", () => { fig.textContent = ""; fig.append(h("p", { class: "empty" }, `“${m.caption}” didn't load. `, h("button", { class: "textlink", type: "button", text: "Try again", onclick: () => fig.replaceWith(figure({ ...m, src: m.src.split("&r=")[0] + "&r=" + Date.now() })) }))); });
     if (m.gif) {
       const cv = h("canvas", { role: "img", "aria-label": m.caption, hidden: true });

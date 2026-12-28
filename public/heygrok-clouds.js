@@ -169,7 +169,7 @@
 
   // =================== twins ===================
   const DAYS = 365.25, MONTH = DAYS / 12;
-  function span(d) { if (d < .05) return "0"; if (d < MONTH) return d.toFixed(1) + " days"; const m = Math.floor(d / MONTH), r = Math.round(d - m * MONTH); if (m >= 12) return "1 year"; return `${m} month${m > 1 ? "s" : ""}` + (r ? ` ${r} day${r > 1 ? "s" : ""}` : ""); }
+  function span(d) { if (d < .05) return "0"; if (d < MONTH) return d.toFixed(1) + " days"; let m = Math.floor(d / MONTH), r = Math.round(d - m * MONTH); if (r >= Math.round(MONTH)) { m++; r = 0; } if (m >= 12) return "1 year"; return `${m} month${m > 1 ? "s" : ""}` + (r ? ` ${r} day${r > 1 ? "s" : ""}` : ""); }
   const gammaOf = (b) => 1 / Math.sqrt(1 - b * b);
   function drawTwins(cv, beta, t, small) {
     const { g, w, h } = fit(cv), gam = gammaOf(beta), wide = w > 420 && !small;
@@ -195,13 +195,54 @@
     const yr = t / 8; // one turn of the hand is one Earth year, played as 8 seconds
     clock(cx1, yr % 1, GREEN, "Alex, at home", `${span((yr % 1) * DAYS)}`); clock(cx2, (yr / gam) % 1, VIOLET, "Maya, on the ship", `${span(((yr % 1) / gam) * DAYS)}`);
   }
+  // The round trip: Maya flies out to a star and back while one year passes at home. Distance = speed × half a year.
+  function ship(g, x, y, s, dir, flame) {
+    g.save(); g.translate(x, y); g.scale(dir * s, s);
+    if (flame) { g.fillStyle = "rgba(255,150,80,.85)"; g.beginPath(); g.moveTo(-26, -5); g.lineTo(-26 - flame, 0); g.lineTo(-26, 5); g.fill(); g.fillStyle = "rgba(255,230,150,.9)"; g.beginPath(); g.moveTo(-26, -3); g.lineTo(-26 - flame * .55, 0); g.lineTo(-26, 3); g.fill(); }
+    g.fillStyle = "#C9CEDA"; g.beginPath(); g.moveTo(30, 0); g.quadraticCurveTo(18, -11, -22, -9); g.lineTo(-26, -6); g.lineTo(-26, 6); g.lineTo(-22, 9); g.quadraticCurveTo(18, 11, 30, 0); g.fill();
+    g.fillStyle = "#8F97A8"; g.beginPath(); g.moveTo(-14, -8); g.lineTo(-26, -19); g.lineTo(-22, -8); g.fill(); g.beginPath(); g.moveTo(-14, 8); g.lineTo(-26, 19); g.lineTo(-22, 8); g.fill();
+    g.fillStyle = VIOLET; g.beginPath(); g.ellipse(11, -1, 7, 4.5, 0, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,.5)"; g.beginPath(); g.ellipse(13, -2.5, 2.5, 1.5, 0, 0, 7); g.fill();
+    g.restore();
+  }
+  function person(g, x, y, s, col) { g.fillStyle = col; g.beginPath(); g.arc(x, y - 22 * s, 6 * s, 0, 7); g.fill(); g.beginPath(); g.moveTo(x - 7 * s, y); g.quadraticCurveTo(x - 8 * s, y - 15 * s, x, y - 15 * s); g.quadraticCurveTo(x + 8 * s, y - 15 * s, x + 7 * s, y); g.closePath(); g.fill(); }
+  function drawVoyage(cv, beta, t, small) {
+    const { g, w, h } = fit(cv), gam = gammaOf(beta), hold = (t % 10) / 8; // 8 s out and back, then 2 s at home
+    const f = Math.min(1, hold), home = f >= 1, out = f < .5 ? f * 2 : 2 - f * 2; // share of the way to the star
+    const narrow = w < 480, ex = small ? 34 : narrow ? 60 : 86, sx = w - (small ? 26 : narrow ? 34 : 60), gy = h * (small ? .62 : .74), sc = small ? .55 : narrow ? .8 : 1;
+    for (let i = 0; i < (small ? 30 : 70); i++) { const a = Math.sin(i * 91.7) * 43758.5, b = Math.sin(i * 12.9) * 9631.1; g.fillStyle = `rgba(237,235,228,${.25 + (a - Math.floor(a)) * .5})`; g.fillRect((a - Math.floor(a)) * w, (b - Math.floor(b)) * h * .9, 1.3, 1.3); }
+    // Earth, a house and Alex
+    const er = small ? 40 : narrow ? 62 : 86; g.fillStyle = "#1F5E8C"; g.beginPath(); g.arc(ex - er * .35, gy + er * .67, er, 0, 7); g.fill(); g.fillStyle = "#3E8E5A"; g.beginPath(); g.arc(ex - er * .56, gy + er * .49, er * .4, 0, 7); g.fill();
+    const hx = ex - (small ? 6 : 10), hy = gy - (small ? 2 : 6), hs = small ? .55 : 1;
+    g.fillStyle = "#E9D9B4"; g.fillRect(hx - 18 * hs, hy - 22 * hs, 36 * hs, 22 * hs); g.fillStyle = "#C2553D"; g.beginPath(); g.moveTo(hx - 22 * hs, hy - 22 * hs); g.lineTo(hx, hy - 38 * hs); g.lineTo(hx + 22 * hs, hy - 22 * hs); g.fill();
+    g.fillStyle = "#F2C66D"; g.fillRect(hx - 12 * hs, hy - 16 * hs, 8 * hs, 7 * hs); g.fillStyle = "#6B4A2B"; g.fillRect(hx + 3 * hs, hy - 13 * hs, 7 * hs, 13 * hs);
+    person(g, hx + 30 * hs, hy, hs, GREEN);
+    // the star Maya flies to
+    g.fillStyle = GOLD; g.globalAlpha = .3; g.beginPath(); g.arc(sx, gy - (small ? 30 : 52), small ? 10 : 20, 0, 7); g.fill(); g.globalAlpha = 1; g.beginPath(); g.arc(sx, gy - (small ? 30 : 52), small ? 4 : 8, 0, 7); g.fill();
+    // the path and the ship
+    const x0 = ex + (small ? 18 : 44), x1 = sx - (small ? 16 : 34), py = gy - (small ? 30 : 52);
+    g.strokeStyle = "rgba(180,148,255,.3)"; g.setLineDash([3, 5]); g.lineWidth = 1; g.beginPath(); g.moveTo(x0, py); g.lineTo(x1, py); g.stroke(); g.setLineDash([]);
+    const px = x0 + (x1 - x0) * out, back = f >= .5 && !home;
+    if (beta > .005) ship(g, px, py - (back ? -1 : 1) * (small ? 8 : 16) * Math.sin(out * Math.PI) * 0, sc, back ? -1 : 1, home ? 0 : (small ? 6 : 12) + 4 * Math.sin(t * 20));
+    if (small) return;
+    // the two counters
+    const ageA = (home ? 1 : f) * DAYS, ageM = ageA / gam;
+    g.textAlign = "left"; g.fillStyle = GREEN; g.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'; g.fillText("Alex, at home", 16, 22); g.fillStyle = PALE; g.font = FONT; g.fillText(`has aged ${span(ageA)}`, 16, 40);
+    g.textAlign = "right"; g.fillStyle = VIOLET; g.font = '600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'; g.fillText("Maya, on the ship", w - 16, 22); g.fillStyle = PALE; g.font = FONT; g.fillText(`has aged ${span(ageM)}`, w - 16, 40);
+    g.textAlign = "center"; g.fillStyle = DIM; const mid = narrow ? w / 2 + 40 : (w + 150) / 2;
+    if (beta <= .005) g.fillText(narrow ? "Pick a speed to launch Maya." : "The ship is parked. Pick a speed to send Maya on her trip.", mid, h - 12);
+    else if (home) { g.fillStyle = GOLD; g.font = '600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'; g.fillText(narrow ? `Home: Maya is ${span(DAYS - DAYS / gam)} younger` : `Home again: Maya is ${span(DAYS - DAYS / gam)} younger than Alex`, mid, h - 12); g.font = FONT; }
+    else g.fillText(narrow ? `${(beta / 2).toFixed(2)} light-years out and back` : `To a star ${(beta / 2).toFixed(2)} light-years away and back, at ${beta >= .99 ? (beta * 100).toFixed(1) : Math.round(beta * 100)}% of light speed`, mid, h - 12);
+  }
   const STOPS = [0, .5, .8, .9, .95, .99, .999];
   P.twins = {
-    draw: drawTwins,
+    draw: drawTwins, voyage: drawVoyage,
     thumb: (cv) => drawTwins(cv, .9, 5, true),
     loop: (cv) => loop(cv, (t) => drawTwins(cv, .9, t * 2, true)),
     mount(host) {
       const { cv, ctl, say } = frame(host, "A curve of how much a moving clock stretches, beside two clocks: one at home and one on a fast ship");
+      const vc = el("canvas", { role: "img", "aria-label": "Alex waves from his house on Earth while Maya flies a ship to a star and back, with how much each has aged" });
+      vc.style.height = "210px"; cv.parentNode.insertBefore(vc, cv);
+      if ((host.clientWidth || innerWidth) < 480) cv.style.height = "350px"; // the curve sits above the clocks on a phone
       // the slider runs on a log scale toward light speed, so 99.9% is reachable
       const toB = (s) => 1 - Math.pow(10, -3 * s), toS = (b) => b >= .9995 ? 1 : -Math.log10(1 - b) / 3;
       let beta = .8, t = 0; const lab = el("span"), row = el("div", { class: "chips" });
@@ -214,8 +255,8 @@
         row.textContent = ""; for (const b of STOPS) row.append(chip((b * 100).toFixed(b >= .99 && b < 1 && b !== .99 ? 1 : 0) + "%", Math.abs(b - beta) < .0005, () => { beta = b; r.value = toS(b); t = 0; tell(); }));
       }
       ctl.append(el("label", {}, lab, r), row);
-      host.append(el("p", { class: "pic-note", text: "γ = 1 / √(1 − v²/c²): for each second on Maya's clock, γ seconds pass at home. The clock hands play one Earth year as eight seconds. Real clocks show this too: GPS satellites have to correct for it every day." }));
-      tell(); return loop(cv, () => { t += still() ? 0 : .04; drawTwins(cv, beta, still() ? 4 : t); });
+      host.append(el("p", { class: "pic-note", text: "γ = 1 / √(1 − v²/c²): for each second on Maya's clock, γ seconds pass at home. The clock hands and the trip play one Earth year as eight seconds; Maya turns around halfway. Real clocks show this too: GPS satellites have to correct for it every day." }));
+      tell(); return loop(cv, () => { t += still() ? 0 : .04; const tt = t % 10; drawTwins(cv, beta, still() ? 4 : Math.min(tt, 7.99)); drawVoyage(vc, beta, still() ? 9 : tt); });
     },
   };
 })();
