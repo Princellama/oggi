@@ -50,6 +50,7 @@ h1{font:600 32px/1.05 var(--serif);margin:0;letter-spacing:-.01em}
 .blk .in small{font-size:13px;font-weight:500;opacity:.78;white-space:nowrap}
 .blk.thin .in{padding:0 10px;align-items:center;font-size:13px}
 .blk.fix{background:repeating-linear-gradient(135deg,#d9d3c4 0 10px,#cfc8b7 10px 20px)!important;cursor:default}
+.blk.chat .in b::before{content:"\2726\00a0";opacity:.65;font-weight:700}
 .blk.lk .in::before{content:"";flex:none;width:12px;height:14px;margin-top:1px;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 14'%3E%3Cpath d='M3 6V4a3 3 0 0 1 6 0v2' fill='none' stroke='%231d1a15' stroke-width='1.8'/%3E%3Crect x='1' y='6' width='10' height='7.4' rx='1.8' fill='%231d1a15'/%3E%3C/svg%3E")}
 .blk.lk.thin .in::before{margin-top:0;height:12px}
 .ph .blk.pil small{display:none}.ph .blk.pil .in{padding:4px 7px;font-size:13px}

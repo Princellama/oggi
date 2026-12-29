@@ -154,8 +154,11 @@ async function getBrief(date) {
   const previous = q.results[1] ? toDay(q.results[1]) : null;
   const [data, itemsRes] = await Promise.all([
     dayData(day.id),
+    // Rows added after the last brief (from a Claude chat, say) carry today's date: include those too.
     queryDS(DS.items, {
-      filter: { property: "Last seen", date: { equals: day.date } },
+      filter: date && date > day.date
+        ? { and: [{ property: "Last seen", date: { on_or_after: day.date } }, { property: "Last seen", date: { on_or_before: date } }] }
+        : { property: "Last seen", date: { equals: day.date } },
       sorts: [{ property: "Order", direction: "ascending" }],
       page_size: 100,
     }),

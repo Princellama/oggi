@@ -17,7 +17,7 @@ const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const clock = m => `${(Math.floor(m / 60) + 11) % 12 + 1}:${String(m % 60).padStart(2, "0")}`, dur = m => (m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ""}`);
 // t title, a area, min minutes, p priority, d difficulty 1-3, s note
-const AREAS = ["CPA", "Medicare", "Personal", "Money", "Recharge"], on = new Set(["CPA", "Medicare", "Personal", "Money"]); // which kinds of blocks are in play
+const AREAS = ["CPA", "Medicare", "Personal", "Money", "Recharge"], on = new Set(["CPA", "Medicare", "Personal", "Money", "Claude"]); // which kinds of blocks are in play ("Claude": what you sent from chat)
 const RECHARGE = [ // k what it is, want the time of day Meow aims for
   { t: "Set my intentions", a: "Recharge", min: 15, p: .1, d: 1, k: "intend", want: 0, s: "One or two lines about how you want today to go." },
   { t: "Breathe with Meow", a: "Recharge", min: 15, p: .2, d: 1, k: "breathe", want: 11 * 60 + 30, s: "Two slow minutes. In for four, out for six." },
@@ -26,21 +26,28 @@ const RECHARGE = [ // k what it is, want the time of day Meow aims for
 ];
 // The same rough minutes Oggi's SKY uses, rounded up to a quarter hour.
 const EST = [[/\bis done\b|waiting on|may not be e-?filed|e-?file status/i, 20], [/\breturns?\b|1040|file (his|her|their)? ?taxes|needs to file/i, 120], [/season|board|outreach|\baep\b/i, 90], [/crash|deploy|\bbug\b|\boggi\b|\bmilo\b/i, 60], [/\bplan\b|compar|doctors|network|coverage/i, 45], [/refund|adjust|notice|\bname\b/i, 30], [/\bcall\b|reply|email|\btext\b|\bask\b|follow up|nudge/i, 15], [/password|renew|w-?9|\bsign|card|\bpay|autopay|balance|declined/i, 15]];
-let brief = null, trouble = "", saved = null;
+let brief = null, trouble = "", saved = null, sky = {};
+// Rows sent from a Claude chat carry a Key that starts with "chat-". They keep their CPA/Medicare/... area.
+const fromChat = it => /^chat-/.test(it.key || "");
+const keepIt = (it, items) => {
+  const wait = it.waitingOn && (Date.parse(DAY) - Date.parse(String(it.waitingSince || DAY).slice(0, 10))) / 864e5 < 3, child = it.orbits && items.some(q => q.key === it.orbits && !q.orbits);
+  if (it.list !== "Needs attention" || child || wait) return false; const was = saved?.blocks?.[it.id], done = it.status === "Closed"; if (done && !was) return false; return done || !(it.decision || it.delegatedTo);
+};
+const toBlock = it => {
+  const g = EST.find(([q]) => q.test(it.title || "")) || EST.find(([q]) => q.test(it.sentence || "")), m = Number(sky.est?.[it.key || it.id]) || (g ? g[1] : 30);
+  return { t: it.title, a: ["CPA", "Medicare", "Personal", "Money"].includes(it.area) ? it.area : it.place === "Kahala" ? "CPA" : it.place === "Kakaako" ? "Medicare" : "Personal", min: clamp(Math.ceil(m / 15) * 15, 15, 180), p: it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: it.status === "Closed", chat: fromChat(it), fresh: fromChat(it) && it.firstSeen === DAY };
+};
 async function loadLive() {
-  let sky = {}; try { sky = JSON.parse(localStorage.getItem("skyPrefs")) || {}; saved = JSON.parse(localStorage.getItem("meowday-plan")); if (saved?.date !== DAY) saved = null; } catch { /* nothing kept */ }
+  try { sky = JSON.parse(localStorage.getItem("skyPrefs")) || {}; saved = JSON.parse(localStorage.getItem("meowday-plan")); if (saved?.date !== DAY) saved = null; } catch { /* nothing kept */ }
   try { brief = await api(`/api/brief?d=${DAY}`); } catch (e) { trouble = "Couldn't reach Oggi just now. Reload to try again."; }
-  const items = brief?.items || [], out = [], wait = it => it.waitingOn && (Date.parse(DAY) - Date.parse(String(it.waitingSince || DAY).slice(0, 10))) / 864e5 < 3, top = it => { const p = it.orbits && items.find(q => q.key === it.orbits && !q.orbits); return !p; };
-  for (const it of items) {
-    if (it.list !== "Needs attention" || !top(it) || wait(it)) continue; const was = saved?.blocks?.[it.id], done = it.status === "Closed"; if (done && !was) continue; if (!done && (it.decision || it.delegatedTo)) continue;
-    const g = EST.find(([q]) => q.test(it.title || "")) || EST.find(([q]) => q.test(it.sentence || "")), m = Number(sky.est?.[it.key || it.id]) || (g ? g[1] : 30);
-    out.push({ t: it.title, a: ["CPA", "Medicare", "Personal", "Money"].includes(it.area) ? it.area : it.place === "Kahala" ? "CPA" : it.place === "Kakaako" ? "Medicare" : "Personal", min: clamp(Math.ceil(m / 15) * 15, 15, 180), p: it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: done });
-  }
+  const items = brief?.items || [], out = [];
+  for (const it of items) if (keepIt(it, items)) out.push(toBlock(it));
   const ev = (t, s, e) => { if (isNaN(s) || isNaN(e) || e - s >= 4 * 36e5) return; const a = new Date(s), z = new Date(e); if (a.toDateString() !== new Date(DAY + "T12:00:00").toDateString()) return; const x = Math.max(D0, mins(a)), y = Math.min(D1, z.toDateString() === a.toDateString() ? mins(z) : D1); if (y - x >= 5) out.push({ t, a: "Event", min: y - x, fix: 1, start: x, key: `ev:${x}:${t}` }); };
   for (const e of brief?.day?.events || []) if (!e.optional) ev(e.title, new Date(e.start), new Date(e.end || +new Date(e.start) + 18e5));
   for (const x of brief?.day?.flown || []) if (x.status !== "Skipped") for (const b of x.blocks || []) if (b.start && !b.done) ev(`FLOWN${b.intention ? ` · ${b.intention}` : b.deep ? " · deep work" : " · focus"}`, new Date(b.start), new Date(+new Date(b.start) + b.min * 6e4));
   return out;
 }
+const shape = (x, i) => ({ id: i, at: x.fix ? "day" : "shelf", plan: null, one: false, lock: false, hand: false, done: false, zap: false, start: 0, x: 0, y: 0, w: 100, h: 30, vx: 0, vy: 0, ...x });
 const T = [...(LIVE ? await loadLive() : [
   { t: "Team huddle", a: "Event", min: 30, fix: 1, start: 9 * 60 + 30 },
   { t: "Lunch, away from the desk", a: "Event", min: 45, fix: 1, start: 12 * 60 },
@@ -56,10 +63,12 @@ const T = [...(LIVE ? await loadLive() : [
   { t: "Year-end note to monthly clients", a: "CPA", min: 45, p: 5.5, d: 2, carries: 12, s: "One draft, then a line for each client." },
   { t: "File the signed scope forms", a: "Medicare", min: 15, p: 6.5, d: 1, s: "Three came back on Friday." },
   { t: "Groceries", a: "Personal", min: 30, p: 9, d: 1, s: "The list is on the fridge." }
-  ]), ...RECHARGE].map((x, i) => ({ id: i, at: x.fix ? "day" : "shelf", plan: null, one: false, lock: false, hand: false, done: false, zap: false, start: 0, x: 0, y: 0, w: 100, h: 30, vx: 0, vy: 0, ...x }));
+  ]), ...RECHARGE].map((x, i) => shape(x, i));
 const flex = T.filter(b => !b.fix), stars = [];
 // The morning pile is the top eight. The rest wait on the shelf until you ask for more.
 flex.filter(b => !b.k && on.has(b.a)).sort((a, b) => a.p - b.p).slice(0, TOP).forEach(b => (b.at = "pile"));
+// What you sent from chat today goes straight on the pile, however far down the list it sits.
+flex.filter(b => b.fresh && !b.closed).forEach(b => (b.at = "pile"));
 const wantOf = b => (b.k === "intend" ? from0() : b.want > NOW ? b.want : NOW + ({ breathe: 90, stretch: 180, reflect: 240 }[b.k] || 0));
 let V = D0, VT = D0, span = 540, F = null, breathing = false, landed = false, waved = new Set();
 let ac, R = {}, sc = 1, G = 600, job = null, fx = [], bits = [], shake = 0, trick = null, trickN = 0, later = null, running = false, wait = 1.1, t = 0, drag = null, ptr = null, sound = false, focus = null, sel = null, past = [], hearts = [], sayT = 0, full = new Set();
@@ -96,11 +105,12 @@ const say = (s, sec = 3.4) => { say$.textContent = s; say$.style.opacity = 1; sa
   }
 
 // ---------- blocks on the page ----------
-for (const b of T) {
+function makeEl(b) {
   const e = b.el = document.createElement("button");
-  e.type = "button"; e.className = "blk" + (b.fix ? " fix" : ""); e.style.background = TINT[b.a];
+  e.type = "button"; e.className = "blk" + (b.fix ? " fix" : "") + (b.chat ? " chat" : ""); e.style.background = TINT[b.a];
   e.innerHTML = `<span class="in"><span class="ck" title="Done"></span><b></b><small></small><em></em></span>`; e.querySelector("b").textContent = b.t; e._b = b; stage.append(e);
 }
+for (const b of T) makeEl(b);
 function measure() {
   const W = stage.clientWidth, phone = W < 760; if (phone) stage.before($("#tmr")); const H = phone ? 1050 : Math.max(640, innerHeight - stage.offsetTop - 60);
   stage.classList.toggle("ph", phone); stage.style.height = H + "px"; sc = phone ? .6 : clamp(H / 640, .8, 1.25);
@@ -135,7 +145,8 @@ function layout() {
   stage.dataset.run = running; $("#sIn").textContent = m ? dur(m) : "0h"; $("#sLeft").textContent = q.length + (job?.b.at === "held" && job.b.from === "pile" ? 1 : 0); $("#sEnd").textContent = last ? clock(last) : "–"; $("#sDone").textContent = T.filter(b => b.done).length;
   $("#undo").disabled = !past.length; $("#run").textContent = running ? "Stop" : "Stack my day"; $("#run").disabled = !running && !q.length; $("#clear").disabled = !f.some(b => !b.lock && !b.done);
   $("#lock").disabled = !f.some(b => !b.lock && !b.done); $("#unlock").hidden = !f.some(b => b.lock); $("#gcal").disabled = !f.some(b => !b.done); $("#png").disabled = !dayList().length;
-  $("#chips").querySelectorAll("button").forEach(c => { const a = c.dataset.a, n = flex.filter(b => b.a === a && b.at !== "done").length; c.setAttribute("aria-pressed", on.has(a)); c.querySelector("small").textContent = n; });
+  $("#chips").querySelectorAll("button[data-a]").forEach(c => { const a = c.dataset.a, n = flex.filter(b => b.a === a && b.at !== "done").length; c.setAttribute("aria-pressed", on.has(a)); c.querySelector("small").textContent = n; });
+  const cc = $("#chips [data-chat]"); cc.setAttribute("aria-pressed", on.has("Claude")); cc.querySelector("small").textContent = flex.filter(b => b.chat && b.at !== "done" && !b.done).length;
   const rest = shelved(); $("#addmore").hidden = !rest.length; $("#addmore").textContent = `+ ${Math.min(4, rest.length)} more`; $("#addmore").title = `${rest.length} more waiting on the list`;
   $("#mini").innerHTML = dayList().map(b => `<i style="top:${(b.start - D0) / (D1 - D0) * 100}%;height:${b.min / (D1 - D0) * 100}%;background:${b.done ? "#77736a" : TINT[b.a]}"></i>`).join("") + "<u></u>";
   persist(); showTip();
@@ -511,7 +522,7 @@ function open(b) {
     <span class="len"><button class="b" data-k="less" aria-label="15 minutes less">−</button><span>${dur(b.min)}</span><button class="b" data-k="more" aria-label="15 minutes more">+</button></span>
     ${day ? `<button class="b" data-k="up">Earlier</button><button class="b" data-k="down">Later</button><button class="b" data-k="lock">${b.lock ? "Unlock" : "Lock"}</button><button class="b" data-k="out">Not today</button>` : ""}</div>`;
   if (b.k === "intend" || b.k === "reflect") { const x = document.createElement("textarea"); x.placeholder = b.k === "intend" ? "Today I want to…" : "What went well? What can wait?"; x.setAttribute("aria-label", b.t); x.value = P.notes[b.k] || ""; x.maxLength = 1000; x.oninput = () => { P.notes[b.k] = x.value; keep(); }; card.querySelector(".r").before(x); }
-  card.querySelector("h2").textContent = b.t; card.querySelector("p").textContent = `${b.a}${day ? ` · ${clock(b.start)} to ${clock(b.start + b.min)}` : " · in the pile"}. ${b.s}`;
+  card.querySelector("h2").textContent = b.t; card.querySelector("p").textContent = `${b.a}${b.chat ? " · sent from Claude" : ""}${day ? ` · ${clock(b.start)} to ${clock(b.start + b.min)}` : " · in the pile"}. ${b.s}`;
   if (b.plan) { const x = document.createElement("p"); x.className = "say"; x.textContent = planLine(b); card.querySelector(".r").before(x); }
   if (b.link) { const x = document.createElement("a"); x.className = "b"; x.href = b.link; x.target = "_blank"; x.rel = "noopener"; x.textContent = "Open it"; x.style.cssText = "display:inline-flex;align-items:center;text-decoration:none"; card.querySelector(".r").append(x); }
 }
@@ -729,11 +740,11 @@ function showTip() {
 // The plan for today is kept on this device, so a reload brings the calendar back as it was.
 let keepT = 0; const idOf = b => b.src || b.k || b.key || b.t;
 function persist() {
-  if (!LIVE) return; clearTimeout(keepT); keepT = setTimeout(() => { try { localStorage.setItem("meowday-plan", JSON.stringify({ date: DAY, landed, on: [...on], order: $("#order").value, blocks: Object.fromEntries(T.map(b => [idOf(b), [b.at === "held" ? b.from : b.at, b.start, b.min, b.lock, b.hand, b.done, b.plan, b.one, b.want]])) })); } catch { /* full or private */ } }, 300);
+  if (!LIVE) return; clearTimeout(keepT); keepT = setTimeout(() => { try { localStorage.setItem("meowday-plan", JSON.stringify({ date: DAY, chat: 1, landed, on: [...on], order: $("#order").value, blocks: Object.fromEntries(T.map(b => [idOf(b), [b.at === "held" ? b.from : b.at, b.start, b.min, b.lock, b.hand, b.done, b.plan, b.one, b.want]])) })); } catch { /* full or private */ } }, 300);
 }
 function restore() {
-  for (const b of T) if (b.closed) b.done = true; if (!saved) return false; landed = !!saved.landed; on.clear(); (saved.on || []).forEach(a => on.add(a)); if (saved.order) $("#order").value = saved.order;
-  for (const b of T) { const x = saved.blocks[idOf(b)]; if (!x) continue; if (b.fix) { b.done = !!x[5]; continue; } [b.at, , b.min, b.lock, b.hand] = x; b.start = x[1]; b.plan = x[6]; b.one = !!x[7]; if (x[8] != null) b.want = x[8]; b.done = b.src ? !!b.closed : !!x[5]; if (b.at === "done" && !b.done) b.at = "pile"; }
+  for (const b of T) if (b.closed) b.done = true; if (!saved) return false; landed = !!saved.landed; on.clear(); (saved.on || []).forEach(a => on.add(a)); if (!saved.chat) on.add("Claude"); if (saved.order) $("#order").value = saved.order;
+  for (const b of T) { const x = saved.blocks[idOf(b)]; if (!x) continue; if (b.fresh && x[0] === "shelf" && !saved.chat) continue; if (b.fix) { b.done = !!x[5]; continue; } [b.at, , b.min, b.lock, b.hand] = x; b.start = x[1]; b.plan = x[6]; b.one = !!x[7]; if (x[8] != null) b.want = x[8]; b.done = b.src ? !!b.closed : !!x[5]; if (b.at === "done" && !b.done) b.at = "pile"; }
   for (const b of dayList()) if (!b.fix && !b.done && dayList().some(o => o !== b && (o.fix || o.id < b.id) && hits(b.start, b.start + b.min, o))) b.at = "pile"; // a meeting moved onto it
   for (const b of T) if (b.done) stars.push({ b, x: 0, y: 0, f: 1 }); return true;
 }
@@ -762,17 +773,28 @@ function go(fresh) {
   if (reduce) { save(); settle(); layout(); } else { running = true; wait = .25; layout(); }
 }
 $("#run").onclick = () => { if (running) { running = false; letGo(); return layout(); } go(true); };
-$("#undo").onclick = () => { running = false; letGo(); const s = past.pop(); if (s) { on.clear(); s[0].forEach(a => on.add(a)); T.forEach((b, i) => { b.zap = false; [b.at, b.start, b.min, b.lock, b.hand, b.done] = s[1][i]; }); starOff(); } close(); layout(); sync(); };
+$("#undo").onclick = () => { running = false; letGo(); const s = past.pop(); if (s) { on.clear(); s[0].forEach(a => on.add(a)); T.forEach((b, i) => { if (!s[1][i]) return; b.zap = false; [b.at, b.start, b.min, b.lock, b.hand, b.done] = s[1][i]; }); starOff(); } close(); layout(); sync(); };
 $("#clear").onclick = () => { if (focus) endFocus(); trick = null; M.fly = 0; running = false; letGo(); close(); save(); for (const b of flex) if (b.at === "day" && !b.lock && !b.done) { b.at = "pile"; b.hand = false; b.vx = rnd(-900, -200); b.vy = rnd(-700, -200); } full.clear(); feel("happy", 1.5); tone("meow"); say(flex.some(b => b.lock) ? "Crash! I left the locked ones alone." : "Crash! My favorite part."); layout(); };
 $("#order").onchange = () => { say("New plan. Let me shuffle."); go(true); };
 
 // ---------- add blocks: choose the kinds, Meow finds them a place ----------
-$("#chips").innerHTML = AREAS.map(a => `<button class="chip" data-a="${a}" style="--c:${TINT[a]}" aria-pressed="false"><i></i>${a}<small></small></button>`).join("");
+$("#chips").innerHTML = AREAS.map(a => `<button class="chip" data-a="${a}" style="--c:${TINT[a]}" aria-pressed="false"><i></i>${a}<small></small></button>`).join("") + `<button class="chip" data-chat style="--c:${LIME}" aria-pressed="false" title="What you sent me from a Claude chat"><i></i>From Claude<small></small></button>`;
+function chatChip() {
+  save(); if (on.has("Claude")) {
+    on.delete("Claude"); if (job?.b.chat && job.b.at !== "day") letGo();
+    for (const b of flex) if (b.chat && b.at === "pile" && !on.has(b.a)) b.at = "shelf";
+    say("From Claude put away. Anything in an area you have on stays."); return layout();
+  }
+  on.add("Claude"); const add = flex.filter(b => b.chat && b.at === "shelf" && !b.done); full.clear(); rain(add);
+  if (!add.length) { say("Nothing waiting from Claude. New ones land here by themselves."); return layout(); }
+  say(`${add.length} from Claude on the pile.`); go(false);
+}
 $("#chips").onclick = e => {
+  if (e.target.closest("[data-chat]")) return chatChip();
   const a = e.target.closest("button")?.dataset.a; if (!a) return;
   save(); if (on.has(a)) {
     on.delete(a); if (job?.b.a === a && job.b.at !== "day") letGo();
-    for (const b of flex) if (b.a === a && b.at === "pile") b.at = "shelf";
+    for (const b of flex) if (b.a === a && b.at === "pile" && !(b.chat && on.has("Claude"))) b.at = "shelf";
     say(flex.some(b => b.a === a && b.at === "day") ? `No more ${a} blocks. What's on the calendar stays.` : `${a} blocks put away.`); return layout();
   }
   on.add(a); const add = flex.filter(b => b.a === a && b.at === "shelf"); full.clear(); rain(add);
@@ -866,6 +888,19 @@ say(trouble || (back2 ? "Welcome back. I kept your day as you left it." : NOW < 
 let lastW = innerWidth; addEventListener("resize", () => { if (innerWidth === lastW && R.phone) return; lastW = innerWidth; measure(); layout(); });
 let last = performance.now(), acc = 0;
 requestAnimationFrame(function loop(n) { acc += Math.min(.05, (n - last) / 1000); last = n; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; } draw(); requestAnimationFrame(loop); });
+// New rows (what you send from chat, or the afternoon brief) show up without a reload.
+let pulling = false;
+async function pull() {
+  if (!LIVE || pulling || document.hidden) return; pulling = true;
+  try {
+    const nb = await api(`/api/brief?d=${DAY}`), items = nb?.items || [], have = new Set(T.map(b => b.src).filter(Boolean)), add = [];
+    for (const it of items) if (!have.has(it.id) && it.status !== "Closed" && keepIt(it, items)) { const b = shape(toBlock(it), T.length); T.push(b); flex.push(b); makeEl(b); add.push(b); }
+    if (!add.length) return;
+    const drop = add.filter(b => b.chat && on.has("Claude"));
+    if (drop.length) { rain(drop); feel("wow", 1.2); tone("meow"); say(drop.length > 1 ? `${drop.length} new from Claude. They're on the pile.` : `New from Claude: “${drop[0].t}”. It's on the pile.`, 5); } else layout();
+  } catch { /* try again next minute */ } finally { pulling = false; }
+}
+if (LIVE) { setInterval(pull, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); }); }
 const born = Date.now(); if (LIVE) document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - born > 15 * 6e4 && !tm.run && !F && card.hidden && sheet.hidden && !running) location.reload(); });
-if (new URLSearchParams(location.search).has("test")) window.__m = { T, M, past, tm, P, stars, next, sun, get fx() { return fx; }, set trickN(v) { trickN = v; }, get trick() { return trick; }, set peek(v) { peek = v; airT = 0; }, plan, picture, step, draw, get job() { return job; }, get running() { return running; }, get view() { return V; }, advise, planLine, land, dayFlow, windDown, checkIn, get stage() { return F?.i; } };
+if (new URLSearchParams(location.search).has("test")) window.__m = { T, M, past, pull, on, tm, P, stars, next, sun, get fx() { return fx; }, set trickN(v) { trickN = v; }, get trick() { return trick; }, set peek(v) { peek = v; airT = 0; }, plan, picture, step, draw, get job() { return job; }, get running() { return running; }, get view() { return V; }, advise, planLine, land, dayFlow, windDown, checkIn, get stage() { return F?.i; } };
 })();
