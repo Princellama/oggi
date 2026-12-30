@@ -98,6 +98,45 @@
       ["In 1971 Joseph Hafele and Richard Keating flew these around the world on passenger jets.", "What are", "atomic clocks", "gyroscopes", "pendulum clocks", "telescopes", "Flying east and flying west, they came back out of step with the clocks left behind."],
       ["Observers moving past each other can disagree about this, but never about the speed of light.", "What is", "which events happen at the same time", "the order of cause and effect", "the laws of physics", "whether light is moving", "That's the relativity of simultaneity. Cause still always comes before effect."],
     ]] },
+    "elliptic-curve-cryptography": { name: "Curves", rounds: [[
+      ["You do this around the curve a secret number of times.", "What is", "hop", "flip a coin", "draw a circle", "spin", "Everyone sees where you started and landed, but not how many hops it took."],
+      ["In Q = k × P, this letter is the private key.", "What is", "k", "P", "Q", "y", "P and Q are public. k is the number of hops."],
+      ["In y² = x³ + ax + b, these two letters set the curve's shape.", "What are", "a and b", "x and y", "P and Q", "p and q", "Pick different ones and the curve bends differently."],
+      ["The size of elliptic curve key that's about as strong as a 3,072-bit RSA key.", "What is", "256 bits", "64 bits", "1,024 bits", "2,048 bits", "Small keys are handy on phones and smart cards."],
+      ["Finding k when you know only P and Q is called this problem.", "What is the", "discrete logarithm problem", "traveling salesman problem", "three-body problem", "halting problem", "It's easy forward and very hard backward."],
+    ], [
+      ["The digital money guarded by the curve y² = x³ + 7.", "What is", "Bitcoin", "PayPal", "Venmo", "Apple Pay", "Its curve is called secp256k1."],
+      ["Sony reused a number that should have been random, and this console's signing key leaked.", "What is a", "PlayStation 3", "Xbox 360", "Nintendo Wii", "PlayStation 2", "A group called fail0verflow showed it in December 2010."],
+      ["To add two points, draw a line, find where it meets the curve again, then do this.", "What is", "flip that point over the middle line", "move halfway back", "double its height", "start again at P", "That flip lands you on the sum."],
+      ["Neal Koblitz and Victor Miller each proposed curves for secret codes in this year.", "What is", "1985", "1949", "1977", "2009", "Neither knew about the other's idea."],
+      ["Elliptic curves aren't this shape, whatever the name suggests.", "What is an", "ellipse", "egg timer", "arch", "S", "The name comes from old sums for measuring around one."],
+    ]] },
+    "the-one-time-pad": { name: "One-Time Pad", rounds: [[
+      ["How many times you may use each key.", "What is", "once", "twice", "ten times", "as often as you like", "It's in the name."],
+      ["Digit by digit, wrapping past 9, 7 + 5 makes this.", "What is", "2", "12", "1", "3", "Twelve wraps around and leaves 2."],
+      ["The key has to be at least as long as this.", "What is the", "message", "alphabet", "sender's name", "password", "That's a lot of key to deliver, and it's the pad's real drawback."],
+      ["He published the proof in 1949 that the pad can't be broken.", "Who is", "Claude Shannon", "Alan Turing", "Peter Shor", "Albert Einstein", "He's also known as the father of information theory."],
+      ["The US project that read Soviet messages because some key pages were used twice.", "What is", "Venona", "Enigma", "Manhattan", "Apollo", "The code was sound. Reusing the pages gave it away."],
+    ], [
+      ["A spy who tries every key ends up holding this.", "What is", "every possible message", "the real message", "an empty page", "the sender's address", "And nothing says which one is real."],
+      ["The one thing a scrambled message does give away.", "What is", "its length", "its language", "its author", "its first letter", "Senders can pad messages out with filler to hide even that."],
+      ["The 1963 link between these two capitals was protected with one-time tapes.", "What are", "Washington and Moscow", "London and Paris", "Berlin and Rome", "Tokyo and Beijing", "The famous hotline was a teleprinter, not a red telephone."],
+      ["Frank Miller described the idea in 1882. This was his day job in Sacramento.", "What is", "banker", "general", "mathematician", "printer", "It went unnoticed until 2011."],
+      ["This kind of computer still can't break a one-time pad.", "What is a", "quantum computer", "typewriter", "calculator", "pocket watch", "There's nothing to work out, so extra power doesn't help."],
+    ]] },
+    "captcha-ai-and-the-turing-test-plus-rsa-and-shor-s-algorithm": { name: "CAPTCHA & RSA", rounds: [[
+      ["The \"H\" in CAPTCHA stands for this.", "What are", "Humans", "Hackers", "Handwriting", "Hidden words", "\"…to tell Computers and Humans Apart.\""],
+      ["In a CAPTCHA, this is the judge.", "What is a", "machine", "human", "lawyer", "teacher", "That's why it's called a reversed Turing test."],
+      ["RSA is like handing out these, open, for anyone to snap shut.", "What are", "padlocks", "envelopes", "umbrellas", "suitcases", "Only the private key opens one."],
+      ["61 times 53 gives this number.", "What is", "3,233", "3,113", "3,323", "2,333", "Going back from 3,233 to the two primes takes longer."],
+      ["He found the quantum shortcut for factoring in 1994.", "Who is", "Peter Shor", "Luis von Ahn", "Claude Shannon", "Max Planck", "Eric first heard the name as \"shooters.\""],
+    ], [
+      ["This payment company was one of the first to use CAPTCHA at large scale.", "What is", "PayPal", "Visa", "Western Union", "Square", "Its version was the Gausebeck–Levchin test."],
+      ["The year Alan Turing described the imitation game.", "What is", "1950", "1936", "1969", "1984", "A human judge chats and tries to spot the machine."],
+      ["Early reCAPTCHA puzzles helped people digitize these.", "What are", "old books", "phone calls", "paintings", "maps of the ocean", "One of the two words came from a scan the computer couldn't read."],
+      ["Shor's algorithm finds this feature of a pattern.", "What is", "how often it repeats", "its color", "its largest number", "its first digit", "From the repeat, simple arithmetic gives the factors."],
+      ["The famous 1994 RSA message read \"The Magic Words are Squeamish\" this.", "What is", "Ossifrage", "Platypus", "Marmoset", "Albatross", "About 600 volunteers helped crack the 129-digit number."],
+    ]] },
   };
   const FINALS = [
     { cat: "Million-dollar problems", c: ["The first Millennium Prize Problem to be solved. The man who solved it turned the money down.", "What is", "the Poincaré conjecture", "the Hodge conjecture", "the Birch and Swinnerton-Dyer conjecture", "P versus NP", "Grigori Perelman solved it, then refused the prize in 2010."] },

@@ -4,7 +4,7 @@
 // the notes, and what Eric says back. No conversation text goes in this repo (it is public).
 const N = require("./notion");
 const { _call: call, _read: read, _rich: rich, _queryAll: queryAll } = N;
-const { parseNotes, keyOf, parseQuiz, parseHoles, parseIntro, parseReveals, parseReflections, addLine } = require("./parli-parse");
+const { mathText, parseNotes, keyOf, parseQuiz, parseHoles, parseIntro, parseReveals, parseReflections, addLine } = require("./parli-parse");
 
 const PAGE = process.env.NOTION_CURIOUS_PAGE || "43c8f469-b674-817c-a252-d7aaeb325835";
 const STUDY = process.env.NOTION_PARLI_DS || "4418f469-b674-81bf-88d9-000bf9c968fa";
@@ -20,7 +20,7 @@ async function blocks(id, depth = 0) {
     const r = await call("GET", `/blocks/${id}/children?page_size=100${cursor ? "&start_cursor=" + encodeURIComponent(cursor) : ""}`);
     for (const b of r.results) {
       const d = b[b.type] || {};
-      out.push({ type: b.type, runs: (d.rich_text || []).map((t) => ({ text: t.plain_text, bold: !!(t.annotations && t.annotations.bold) })) });
+      out.push({ type: b.type, runs: b.type === "equation" ? [{ text: mathText(d.expression), bold: false }] : (d.rich_text || []).map((t) => ({ text: t.plain_text, bold: !!(t.annotations && t.annotations.bold) })) });
       if (b.has_children && depth < 2 && b.type !== "child_page" && b.type !== "child_database") out.push(...(await blocks(b.id, depth + 1)));
     }
     cursor = r.has_more ? r.next_cursor : undefined;

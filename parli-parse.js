@@ -1,14 +1,22 @@
 // Turns the Curious Conversations page into conversations, and reads the small text formats in the Parli table.
 // Tolerant on purpose: Grok writes the page, and its layout drifts from one entry to the next.
 // The date closes the heading: "Title (updated December 21, 2026)", or "Title — Dec 21, 2026" as in Grok's schema.
-const DATE = /\s*(?:\(\s*(?:updated\s+|added\s+)?|\s[—–-]\s+)([A-Z][a-z]+ \d{1,2},? \d{4})\s*\)?\s*$/i;
+// A range ("December 29–30, 2026") counts as its last day.
+const DATE = /\s*(?:\(\s*(?:updated\s+|added\s+)?|\s[—–-]\s+)([A-Z][a-z]+ (?:\d{1,2}\s*[–—-]\s*)?\d{1,2},? \d{4})\s*\)?\s*$/i;
 
+// Display maths (LaTeX) as one plain line: y^2 = x^3 + ax + b -> y² = x³ + ax + b.
+const SUP = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹", x: "ˣ", n: "ⁿ" };
+function mathText(s) {
+  return String(s || "").replace(/\\gamma/g, "γ").replace(/\\(?:left|right)/g, "").replace(/\\bmod/g, "mod").replace(/\\pm/g, "±").replace(/\\(?:cdot|times)/g, "×")
+    .replace(/\\frac\{1\}\{\\sqrt\{([^}]*)\}\}/g, "1 / √($1)").replace(/\^(?:\{([0-9xn])\}|([0-9xn])(?![0-9a-z]))/g, (_, a, b) => SUP[a || b]).replace(/\^\{([^}]*)\}/g, "^($1)")
+    .replace(/\\[ ,;]/g, " ").replace(/[{}\\]/g, "").replace(/ - /g, " − ").replace(/\s+/g, " ").replace(/\(\s+/g, "(").replace(/\s+\)/g, ")").trim();
+}
 const cleanTitle = (t) => String(t || "").replace(DATE, "").replace(/^\s*\d+[.)]\s*/, "").trim();
 const keyOf = (t) => cleanTitle(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80);
 function dateOf(t) {
   const m = String(t || "").match(DATE);
   if (!m) return null;
-  const d = new Date(m[1].replace(",", "") + " 12:00 UTC");
+  const d = new Date(m[1].replace(",", "").replace(/\d{1,2}\s*[–—-]\s*(?=\d{1,2} )/, "") + " 12:00 UTC");
   return isNaN(d) ? null : d.toISOString().slice(0, 10);
 }
 // "Label: text" when the paragraph opens in bold; the colon may sit inside or just after the bold.
@@ -19,7 +27,7 @@ function labelled(runs) {
   let rest = runs.slice(i).map((r) => r.text).join("");
   if (/:\s*$/.test(lab)) lab = lab.replace(/:\s*$/, "");
   else if (/^\s*:/.test(rest)) rest = rest.replace(/^\s*:/, "");
-  else if (rest.trim()) return null; // bold words opening a sentence, not a label
+  else if (rest.trim() && !/\?\s*$/.test(lab)) return null; // "Is it dying?" in bold is a label too; other bold words opening a sentence, not a label
   return { label: lab.trim(), text: rest.trim() };
 }
 const quotesIn = (s) => { const q = [...String(s).matchAll(/[“"]([^”"]+)[”"]/g)].map((m) => m[1].trim()).filter(Boolean); return q.length ? q : s ? [s] : []; };
@@ -73,4 +81,4 @@ function parseReveals(s) {
 }
 const parseReflections = (s) => String(s || "").split("\n").map((l) => l.match(/^(\d{4}-\d{2}-\d{2}) · (.+)$/)).filter(Boolean).map((m) => ({ day: m[1], text: m[2] }));
 const addLine = (prev, day, text) => [String(prev || "").trim(), `${day} · ${String(text).replace(/\s+/g, " ").trim()}`].filter(Boolean).join("\n");
-module.exports = { parseNotes, keyOf, parseQuiz, parseHoles, parseIntro, parseReveals, parseReflections, addLine };
+module.exports = { mathText, parseNotes, keyOf, parseQuiz, parseHoles, parseIntro, parseReveals, parseReflections, addLine };

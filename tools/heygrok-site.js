@@ -4,7 +4,7 @@
 //   study.json the Parli rows: Name, Big idea, Hook, Picture[], Quiz[], Rabbit holes[], Intro, Reveals[], media[] (file names)
 // Public on purpose (Eric chose it, 26 Dec 2026). Left out: Reflections, quiz scores, Worth tightening, Notion links.
 const fs = require("fs"), path = require("path");
-const { parseNotes, keyOf, parseIntro } = require("../parli-parse");
+const { mathText, parseNotes, keyOf, parseIntro } = require("../parli-parse");
 const [notesMd, studyJson, mediaDir, out] = process.argv.slice(2);
 if (!out) { console.error("usage: node tools/heygrok-site.js notes.md study.json mediaDir outDir"); process.exit(1); }
 
@@ -22,10 +22,10 @@ const runs = (line) => {
 // Grok's newer entries carry pictures, callouts, tables, display maths and outside links: keep the words, drop the rest.
 const tidy = (lines) => { const out = []; let math = null;
   for (const l of lines) {
-    if (l === "$$") { if (math) { out.push(math.join(" ").replace(/\\gamma/g, "γ").replace(/\\frac\{1\}\{\\sqrt\{([^}]*)\}\}/g, "1 / √($1)").replace(/\^2/g, "²").replace(/[{}\\]/g, "").replace(/ - /g, " − ").replace(/\s+/g, " ").trim()); math = null; } else math = []; continue; }
+    if (l === "$$") { if (math) { out.push(mathText(math.join(" "))); math = null; } else math = []; continue; }
     if (math) { math.push(l); continue; }
     if (/^<\/?(callout|image|embed|file|video)\b/.test(l) || /^\|/.test(l) || /^\[[^\]]+\]\([^)]+\)\s*(—.*)?$/.test(l)) continue;
-    out.push(l.replace(/<\/?code>/g, ""));
+    out.push(l.replace(/<\/?(?:code|i)>/g, ""));
   }
   return out; };
 const blocks = tidy(fs.readFileSync(notesMd, "utf8").split(/\r?\n/).map((l) => l.trim())).filter((l) => l && l !== "---").map((l) => {
@@ -52,7 +52,7 @@ console.log("entries:", entries.map((e) => `${e.key} (${e.media.length} media, $
 // the page and its scripts and styles, copied from Oggi
 const pub = path.join(__dirname, "..", "public"), A = path.join(out, "assets");
 fs.mkdirSync(path.join(A, "fonts"), { recursive: true });
-for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-webb.js", "heygrok-clouds.js", "heygrok-inspire.js", "heygrok-board.js", "parli-app.js"]) {
+for (const f of ["styles.css", "coach.css", "libri.css", "parli.css", "theme.css", "heygrok.css", "heygrok-voice.js", "parli-pictures.js", "heygrok-labs.js", "heygrok-webb.js", "heygrok-clouds.js", "heygrok-keys.js", "heygrok-inspire.js", "heygrok-board.js", "parli-app.js"]) {
   let t = fs.readFileSync(path.join(pub, f), "utf8");
   if (f === "styles.css") t = t.replace(/url\(["']?\/fonts\//g, 'url("fonts/').replace(/fonts\/([^"')]+)["']?\)/g, 'fonts/$1")');
   fs.writeFileSync(path.join(A, f), t);
@@ -79,6 +79,7 @@ ${css}
   <script src="assets/heygrok-labs.js"></script>
   <script src="assets/heygrok-webb.js"></script>
   <script src="assets/heygrok-clouds.js"></script>
+  <script src="assets/heygrok-keys.js"></script>
   <script src="assets/heygrok-inspire.js"></script>
   <script src="assets/heygrok-board.js"></script>
   <script src="assets/parli-app.js"></script>
