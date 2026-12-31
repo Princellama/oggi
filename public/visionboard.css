@@ -121,22 +121,12 @@ html{background:#EDE6DD}
 .vb-dark select option{background:var(--vb-card);color:var(--vb-ink)}
 .vb-outer ::selection{background:rgba(201,164,92,.35)}
 
-/* the Actions log (vbactions.css) inside the dark rooms */
-.vb-dark .vba-card{background:rgba(236,224,196,.045);color:var(--vb-ink);border:1px solid var(--vb-line);border-left:3px solid var(--vb-brass);border-radius:3px;box-shadow:0 10px 26px rgba(0,0,0,.3)}
-.vb-dark .vba-card.private{border-left-color:var(--vb-muted);background:rgba(236,224,196,.025)}
-.vb-dark .vba-meta,.vb-dark .vba-toward,.vb-dark .vba-c span{color:var(--vb-muted)}
-.vb-dark .vba-src{background:rgba(201,164,92,.14);color:var(--vb-brass)}
-.vb-dark .vba-log input,.vb-dark .vba-log select,.vb-dark .vba-name input,.vb-dark .vba-form textarea{background:rgba(236,224,196,.06);color:var(--vb-ink);border-color:var(--vb-line);border-radius:2px}
-.vb-dark .vba-main{background:var(--vb-brass);color:#17120B!important;border-radius:3px}
-.vb-dark .vba-emo{background:rgba(236,224,196,.05);border-color:var(--vb-line);color:var(--vb-ink)}
-.vb-dark .vba-emo.on{background:rgba(201,164,92,.22);border-color:var(--vb-brass)}
-.vb-dark .vba-plain{color:var(--vb-ink)!important}
-.vb-dark .vba-plain.danger{color:#E58A7E!important}
-.vb-dark .vba-c{background:rgba(236,224,196,.05)}.vb-dark .vba-c.eric{background:rgba(151,194,163,.1)}
-.vb-dark .vba-msg{border-left-color:var(--vb-brass);background:rgba(201,164,92,.1)}
-.vb-outer .vba-card{border-radius:3px}
-.vb-th-library .vba-card{background:#FBF8F1;color:var(--vb-ink);border:1px solid var(--vb-line);border-left:3px solid #7A2331}
-.vb-th-library .vba-main{background:#2A1D17;border-radius:3px}
+/* the Actions log (vbactions.css) in each theme */
+.vb-outer .vba{--a-line:var(--vb-line);--a-dim:var(--vb-muted);--a-hi:var(--vb-brass)}
+.vb-dark .vba{--a-field:rgba(236,224,196,.06)}
+.vb-outer .vba .vba-main{background:var(--vb-brass);color:#17120B}
+.vb-dark .vba .vba-plain.danger{color:#E58A7E}
+.vb-th-library .vba{--a-hi:#7A2331;--a-field:#FBF8F1}.vb-th-library .vba .vba-main{background:#2A1D17;color:#fff}
 
 @media print{.vb-dark::before{display:none}}
 @media (prefers-reduced-motion: reduce){.vb-frame,.vb-art{transition:none}}
