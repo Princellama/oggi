@@ -959,6 +959,35 @@
       return slot;
     });
   }
+  // Meow's calendar for today, if the day has been stacked there: the copy on this device or Oggi's, whichever is newer.
+  let meowSrv = null;
+  function meowPlan() {
+    const n0 = wall(nowD()), today = n0.getFullYear() + "-" + String(n0.getMonth() + 1).padStart(2, "0") + "-" + String(n0.getDate()).padStart(2, "0");
+    let mine = null; try { mine = JSON.parse(localStorage.getItem("meowday-plan")); } catch { /* none */ }
+    const c = [mine, meowSrv].filter((x) => x && x.date === today && x.at && x.blocks).sort((a, b) => b.at - a.at)[0];
+    return c && Object.entries(c.blocks).some(([k, x]) => x[0] === "day" && !(c.names || {})[k]) ? c : null;   // the routines alone are not a stacked day
+  }
+  const loadMeow = () => fetch("/api/meow", { credentials: "same-origin", cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { meowSrv = (j && j.plan) || null; }).catch(() => {});
+  // The Timeline as Meow has it: each item and routine at its own time. What waits on Meow's pile or shelf stays off;
+  // anything Meow hasn't seen yet is fitted into the free time, so nothing new is missing.
+  function meowSequence(mp, open, evs, fl, p) {
+    const t = nowMs(), w0 = wall(nowD()); w0.setHours(0, 0, 0, 0);
+    const base = w0.getTime() - shiftMin(nowD()) * 60000, at = (m) => base + m * 60000;
+    const out = evs.filter(blocksTime).map((ev) => ({ kind: "event", ev, at: ev.s.getTime(), end: ev.e.getTime() }))
+      .concat(fl.map((b) => ({ kind: "event", ev: b.ev, at: b.s.getTime(), end: b.e.getTime() })));
+    const rest = [];
+    for (const it of open) {
+      const x = mp.blocks[it.id];
+      if (x && x[0] === "day") out.push({ kind: "item", it, at: at(x[1]), end: at(x[1] + x[2]) });
+      else if (!x) rest.push(it);
+    }
+    for (const [k, title] of Object.entries(mp.names || {})) {
+      const x = mp.blocks[k];
+      if (x && x[0] === "day" && !x[5] && at(x[1] + x[2]) > t) out.push({ kind: "event", ev: { title, s: new Date(at(x[1])), e: new Date(at(x[1] + x[2])), meow: true }, at: at(x[1]), end: at(x[1] + x[2]) });
+    }
+    const taken = out.map((x) => ({ s: new Date(x.at), e: new Date(x.end) })).sort((a, b) => a.s - b.s);
+    return out.concat(schedule(orderItems(rest, p.order, p), taken, p).map((x) => ({ kind: "item", ...x }))).sort((a, b) => a.at - b.at);
+  }
   function nowSequence() {
     const p = prefs();
     const t = nowMs();
@@ -975,6 +1004,8 @@
         const each = (b.e - b.s) / its.length;
         its.forEach((i, k) => { pulled.set(i.id, b); flSlots.push({ kind: "item", it: i, at: b.s.getTime() + k * each, end: b.s.getTime() + (k + 1) * each, flown: b }); });
       }
+      const mp = meowPlan();
+      if (mp) return meowSequence(mp, open, evs, fl, p);
       const fixed = evs.filter(blocksTime).concat(fl.map((b) => ({ s: b.s, e: b.e })));
       const rest = open.filter((i) => !pulled.has(i.id));
       const slots = schedule(orderItems(rest, p.order, p), fixed, p).map((x) => ({ kind: "item", ...x }));
@@ -1108,7 +1139,7 @@
       stars.push({ kind: "event", ev, key: evKey(ev), open: false, seqIdx: -1, dx: x, dy: y, x, y });
     });
     // empty FLOWN blocks are on the Timeline as their own gold stars (only there: they live in the sequence)
-    seq.filter((x) => x.kind === "event" && x.ev.flown).forEach((x, j) => {
+    seq.filter((x) => x.kind === "event" && (x.ev.flown || x.ev.meow)).forEach((x, j) => {
       const px = EVENT_AT[0] - 80 - j * 64, py = EVENT_AT[1] + 40 + j * 14;
       stars.push({ kind: "event", ev: x.ev, key: evKey(x.ev), open: false, seqIdx: -1, dx: px, dy: py, x: px, y: py });
     });
@@ -1125,7 +1156,7 @@
       st.slot = st.open ? seq[st.seqIdx] : null;
     }
   }
-  const tintOf = (st) => (st.kind === "event" ? (st.ev.flown ? "#E7B75C" : EVENT_TINT) : STAR_TINT[areaOf(st.it)] || STAR_TINT.Personal);
+  const tintOf = (st) => (st.kind === "event" ? (st.ev.flown ? "#E7B75C" : st.ev.meow ? "#BDAAE6" : EVENT_TINT) : STAR_TINT[areaOf(st.it)] || STAR_TINT.Personal);
 
   function buildSky(seq) {
     const { stars, reach } = skyStars(seq);
@@ -1227,7 +1258,7 @@
         orbit.append(s("circle", { class: "moon-path", r: 12, fill: "none" }), s("circle", { class: "moon", cx: 12, cy: 0, r: 2.6 }));
         g.append(orbit, s("text", { class: "star-who", x: 0, y: -18, "aria-hidden": "true" }, `${st.it.delegatedTo === "Someone else" ? "→ someone" : "→ " + st.it.delegatedTo}${hs.chip && hs.chip !== "queued" ? " · " + hs.chip.replace(/^✉.*/, "✉") : hs.chip === "queued" ? " · queued" : ""}`));
       }
-      g.append(s("text", { class: "star-l", y: 17 }, st.kind === "event" ? (st.ev.flown ? (/deep work/.test(st.ev.title) ? "FLOWN · deep" : "FLOWN") : fmtTime(st.ev.s)) : shortLabel(st.it)));
+      g.append(s("text", { class: "star-l", y: 17 }, st.kind === "event" ? (st.ev.flown ? (/deep work/.test(st.ev.title) ? "FLOWN · deep" : "FLOWN") : st.ev.meow ? st.ev.title.replace(/^(.{16}).{3,}$/, "$1…") : fmtTime(st.ev.s)) : shortLabel(st.it)));
       g.append(s("text", { class: "star-t", y: 28 }));
       // finished: faded and crossed out, with how long it took
       if (st.kind === "item") {
@@ -3829,7 +3860,7 @@ ${rows.map((r, i) => `${i + 1}. ${r.url}`).join("\n")}`;
 
   async function load() {
     try {
-      const fresh = await api("GET", "/api/brief");
+      const [fresh] = await Promise.all([api("GET", "/api/brief"), loadMeow()]);
       B = fresh; offlineAt = null; cache();
     } catch (e) {
       if (e.message === "signin") return false;

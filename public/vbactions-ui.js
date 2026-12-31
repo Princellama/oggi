@@ -20,7 +20,7 @@
     return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" });
   }
   const full = (iso) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-  const SRC = { habit: "Habit", oggi: "Oggi", win: "Win" };
+  const SRC = { habit: "Habit", oggi: "Oggi", win: "Win", income: "Income" };
   const toward = (t) => (t === "all" ? "Every goal" : (t || []).join(", "));
 
   function mount(el, o) {

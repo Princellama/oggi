@@ -227,6 +227,11 @@
       const th = LS("vb.theme"); // themes from before the Lounge restyle open as Lounge
       comp.state.theme = window.VB_THEMES && window.VB_THEMES[th] ? th : "lounge";
     }
+    // The tracker shows what is saved, so a habit ticked on Meow or another device is ticked here too.
+    if (page === "habits" && j.habitDays) {
+      const p = weekOf.split("-").map(Number), wk = [0, 1, 2, 3, 4, 5, 6].map((i) => ymd(new Date(p[0], p[1] - 1, p[2] + i)));
+      comp.state.week = Object.fromEntries(j["habits.TRACKED"].map((id) => [id, wk.map((x) => ((j.habitDays[id] || []).includes(x) ? 1 : 0))]));
+    }
     Object.assign(comp.state, patch);
     draw();
   }

@@ -97,15 +97,28 @@ function matchGoals(title, d) {
   const live = new Set((d["main.GOALS"] || []).map((g) => g.id));
   return Object.entries(kw).filter(([g, words]) => live.has(g) && words.some((w) => t.includes(" " + w.toLowerCase() + " "))).map(([g]) => g);
 }
+// Money coming in counts even when no goal's words match: invoices, commissions, finished projects, new clients.
+// It goes to the income goal once the board has one; an enrollment goes to the Medicare clients goal. Bills Eric
+// pays are not income.
+const INCOME = /\binvoices?\b|commission|retainer|payment received|got paid|deposit received|\bproject\b|new client|proposal (signed|accepted)|\benroll/i;
+function incomeGoals(title, d) {
+  if (!INCOME.test(title || "") || /\bpay\b(?!ment)|\bbill from\b/i.test(title)) return null;
+  const goals = d["main.GOALS"] || [], by = (re) => goals.filter((g) => re.test(`${g.title} ${g.metric || ""}`)).slice(0, 1).map((g) => g.id);
+  const en = /\benroll/i.test(title) ? by(/medicare client/i) : [];
+  return en.length ? en : by(/\bincome\b|\brevenue\b|\bearn/i);
+}
 const fromOggi = (item, closed) => queued(async () => {
   const id = `o-${String(item.id).replace(/-/g, "")}`;
   const st = await load(true);
   const hit = find(st, id);
   if (!closed) { if (hit) { hit.m.list.splice(hit.i, 1); await saveMonth(st, hit.month); } return; }
   if (hit) return;
-  const goals = matchGoals(item.title, await vb.getData());
-  if (!goals.length) return;
-  await saveMonth(st, put(st, { id, at: new Date().toISOString(), src: "oggi", did: String(item.title).slice(0, 200), goals, mentor: false, reactions: {}, comments: [] }));
+  const d = await vb.getData(), money = incomeGoals(item.title, d);
+  let goals = matchGoals(item.title, d);
+  if (!goals.length && !money) return;
+  if (money) goals = Array.from(new Set(goals.concat(money)));
+  const amt = money && Number(item.amount) > 0 ? ` · $${Number(item.amount).toLocaleString("en-US")}` : "";
+  await saveMonth(st, put(st, { id, at: new Date().toISOString(), src: money ? "income" : "oggi", did: String(item.title).slice(0, 180) + amt, goals, mentor: false, reactions: {}, comments: [] }));
 });
 
 // ---------- changing ----------
@@ -207,7 +220,30 @@ async function progress() {
   const dots = {};
   for (const a of entries(st, d).sort((p, q) => p.at.localeCompare(q.at))) if (typeof a.n === "number" && isFinite(a.n)) for (const g of a.goals) if (g !== "all") (dots[g] = dots[g] || []).push({ d: day(a.at), v: a.n });
   guide(d).catch((e) => console.error("vb guide", e.message));
-  return { dots, checkins: st.checkins };
+  return { dots, checkins: st.checkins, habitDays: habitDays(st) };
+}
+
+// habit id -> the days it was ticked, on the tracker or on Meow. The tracker page and Meow both read this.
+function habitDays(st) {
+  const out = {};
+  for (const a of all(st)) { const m = /^h-(.+)-(\d{4}-\d{2}-\d{2})$/.exec(a.id || ""); if (m) (out[m[1]] = out[m[1]] || []).push(m[2]); }
+  return out;
+}
+
+// What Meow preloads: every daily habit, the weekly and monthly ones whose cue names today, and check-ins due.
+const WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+async function today(date) {
+  const d = await vb.getData(); const st = await load(); const days = habitDays(st);
+  const t = new Date(date + "T12:00:00Z"), wd = t.getUTCDay(), monday = addDays(date, -((wd + 6) % 7));
+  const fits = (h) => {
+    if (h.slot === "weekly") return WD.findIndex((n) => (h.cue || "").toLowerCase().includes(n)) === wd && !(days[h.id] || []).some((x) => x >= monday && x < date);
+    if (h.slot === "monthly") return new RegExp("first " + WD[wd], "i").test(h.cue || "") && t.getUTCDate() <= 7;
+    return !/^weekdays$/i.test(h.cadence || "") || (wd > 0 && wd < 6);
+  };
+  return {
+    habits: (d["habits.HABITS"] || []).filter(fits).map((h) => ({ id: h.id, name: h.name, cue: h.cue || "", slot: h.slot, done: (days[h.id] || []).includes(date) })),
+    due: await due(date),
+  };
 }
 
 // Check-ins from a week ahead to a week past. A goal is done once something is logged toward it in the week
@@ -260,4 +296,4 @@ const guide = (d) => queued(async () => {
   guided = text;
 });
 
-module.exports = { progress, due, goalId, EMOJI, habit, win, fromOggi, setMentor, remove, react, comment, uncomment, mine, forMentor, matchGoals };
+module.exports = { progress, due, today, goalId, EMOJI, habit, win, fromOggi, setMentor, remove, react, comment, uncomment, mine, forMentor, matchGoals, incomeGoals };

@@ -29,6 +29,7 @@ const techstack = DEMO ? require("./techstack-demo") : require("./techstack");
 const parli = DEMO ? require("./parli-demo") : require("./parli");
 const vboard = require("./visionboard");
 const vacts = require("./vbactions");
+const meowlog = require("./meowlog");
 const vshare = require("./vbshare");
 
 const PORT = process.env.PORT || 8080;
@@ -701,6 +702,26 @@ app.get("/flown", (req, res) => {
 });
 
 // ---------- /meow ----------
+// What Meow learns (meowlog.js): real minutes per kind of block, and what was left at the end of the day.
+const mDate = (v) => { const d = String(v || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) throw Object.assign(new Error("date"), { status: 400 }); return d; };
+const mId = (v) => { const s = String(v || ""); if (!/^[\w-]{1,80}$/.test(s)) throw Object.assign(new Error("id"), { status: 400 }); return s; };
+app.get("/api/meow", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await meowlog.get()); }));
+app.post("/api/meow/time", requireAuth, wrap(async (req, res) => {
+  const b = req.body || {}, m = b.m == null ? null : Math.round(Number(b.m));
+  if (m !== null && !(m >= 1 && m <= 600)) throw Object.assign(new Error("minutes"), { status: 400 });
+  if (m !== null && !/^[A-Za-z]{1,20}:[a-z]{1,20}$/.test(b.k || "")) throw Object.assign(new Error("kind"), { status: 400 });
+  await meowlog.time({ k: b.k, m, e: Math.round(Number(b.e)) || 0, d: mDate(b.date), id: mId(b.id) }); res.json({ ok: true });
+}));
+app.put("/api/meow/roll", requireAuth, wrap(async (req, res) => {
+  const date = mDate(req.body.date), p = req.body.plan; let plan = null;
+  if (p && typeof p === "object" && p.blocks && typeof p.blocks === "object") {
+    const n = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v)) || 0));
+    plan = { at: n(p.at, 0, 9e15), landed: !!p.landed, on: (Array.isArray(p.on) ? p.on : []).slice(0, 10).map((x) => vbStr(x, 20)), order: vbStr(p.order, 10), blocks: {}, names: {} };
+    for (const [id, x] of Object.entries(p.blocks).slice(0, 120)) if (/^[\w:-]{1,80}$/.test(id) && Array.isArray(x)) plan.blocks[id] = [["day", "pile", "shelf", "done"].includes(x[0]) ? x[0] : "pile", n(x[1], 0, 1440), n(x[2], 5, 720), !!x[3], !!x[4], !!x[5], null, !!x[7], x[8] == null ? null : n(x[8], 0, 1440), n(x[9], 0, 9e7), !!x[10]];
+    for (const [k, t] of Object.entries(p.names || {}).slice(0, 30)) if (plan.blocks[k]) plan.names[k] = vbStr(t, 120);
+  }
+  await meowlog.roll(date, (Array.isArray(req.body.ids) ? req.body.ids : []).slice(0, 40).map(mId), plan); res.json({ ok: true });
+}));
 // The day calendar where Meow stacks the open items. It reads /api/brief and closes items through
 // PATCH /api/item/:id like the rest of Oggi; the plan for the day stays on the device.
 app.get(["/meow", "/meow/"], (req, res) => {
@@ -1491,6 +1512,10 @@ app.get("/api/v/:token/networth", vWrap(async (req, res) => {
 
 // ---------- VisionBoard Actions log (vbactions.js) ----------
 // Check-ins due soon, for the reminder on Oggi's Today page. d is the day on Eric's own clock.
+app.get("/api/visionboard/today", requireAuth, wrap(async (req, res) => {
+  const d = String(req.query.d || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) throw bad("date");
+  res.set("Cache-Control", "no-store"); res.json(await vacts.today(d));
+}));
 app.get("/api/visionboard/due", requireAuth, wrap(async (req, res) => {
   const d = String(req.query.d || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) throw bad("date");
   res.set("Cache-Control", "no-store"); res.json(await vacts.due(d));
