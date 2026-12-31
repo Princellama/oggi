@@ -76,8 +76,9 @@ const keepIt = (it, items) => {
 const toBlock = it => {
   const g = EST.find(([q]) => q.test(it.title || "")) || EST.find(([q]) => q.test(it.sentence || "")), m = Number(sky.est?.[it.key || it.id]) || (g ? g[1] : 30);
   const a = ["CPA", "Medicare", "Personal", "Money"].includes(it.area) ? it.area : it.place === "Kahala" ? "CPA" : it.place === "Kakaako" ? "Medicare" : "Personal", kind = kindOf(it.title, a), many = each(kind) ? clientsIn(`${it.title} ${it.sentence || ""}`) : 1, real = usual(kind) * many, r = roll ? roll.ids.indexOf(it.id) : -1;
-  const guess = clamp(Math.ceil((sky.est?.[it.key || it.id] ? m : real || baseline(it, kind) || m) / 15) * 15, 15, 180);
-  return { t: it.title, a, kind, many, real, est: guess, spent: 0, roll: r >= 0, min: guess, p: r >= 0 ? r - 100 : it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: it.status === "Closed", chat: fromChat(it), fresh: fromChat(it) && it.firstSeen === DAY, next: it.decision === "Tomorrow" };
+  const said = fromChat(it) ? Number((/^(\d{1,3}) min\b/.exec(it.sentence || "") || [])[1]) || 0 : 0; // a length sent along from a chat: "30 min · ..."
+  const guess = said ? clamp(Math.ceil(said / 15) * 15, 15, 180) : clamp(Math.ceil((sky.est?.[it.key || it.id] ? m : real || baseline(it, kind) || m) / 15) * 15, 15, 180);
+  return { t: it.title, a, kind, many, real, said, est: guess, spent: 0, roll: r >= 0, min: guess, p: r >= 0 ? r - 100 : it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: it.status === "Closed", chat: fromChat(it), fresh: fromChat(it) && it.firstSeen === DAY, next: it.decision === "Tomorrow" };
 };
 async function loadLive() {
   try { sky = JSON.parse(localStorage.getItem("skyPrefs")) || {}; saved = JSON.parse(localStorage.getItem(planKey(DAY)) || localStorage.getItem("meowday-plan")); if (saved?.date !== DAY) saved = null; } catch { /* nothing kept */ }
@@ -843,7 +844,7 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) sendL
 let bumped = 0, intent = "", sent = 0;
 function restore() {
   for (const b of T) if (b.closed) b.done = true; if (!saved) return false; landed = !!saved.landed; on.clear(); (saved.on || []).forEach(a => on.add(a)); if (!saved.chat) on.add("Claude"); if (saved.order) $("#order").value = saved.order;
-  for (const b of T) { const x = saved.blocks[idOf(b)]; if (!x) continue; if (b.fresh && x[0] === "shelf" && !saved.chat) continue; if (b.fix) { b.done = !!x[5]; continue; } [b.at, , b.min, b.lock, b.hand] = x; b.start = x[1]; b.plan = x[6]; b.one = !!x[7]; if (x[8] != null) b.want = x[8]; b.spent = x[9] || 0; b.off = !!x[10]; b.done = b.src ? !!b.closed : !!x[5]; if (b.at === "done" && !b.done) b.at = "pile"; }
+  for (const b of T) { const x = saved.blocks[idOf(b)]; if (!x) continue; if (b.fresh && x[0] === "shelf" && !saved.chat) continue; if (b.fix) { b.done = !!x[5]; continue; } [b.at, , b.min, b.lock, b.hand] = x; b.start = x[1]; b.plan = x[6]; b.one = !!x[7]; if (x[8] != null) b.want = x[8]; b.spent = x[9] || 0; b.off = !!x[10]; if (b.said && !b.hand && b.at !== "day") b.min = b.est; b.done = b.src ? !!b.closed : !!x[5]; if (b.at === "done" && !b.done) b.at = "pile"; }
   if (ahead()) for (const b of flex) if (b.roll && !b.done && b.at === "shelf" && !saved.from?.ids.includes(b.src)) { b.at = "pile"; b.off = false; } // left over since this day was stacked
   for (const b of dayList()) if (!b.fix && !b.done && dayList().some(o => o !== b && (o.fix || o.id < b.id) && hits(b.start, b.start + b.min, o))) { b.at = "pile"; bumped++; } // a meeting moved onto it
   for (const b of T) if (b.done) stars.push({ b, x: 0, y: 0, f: 1 }); intent = saved.intent || ""; sent = saved.sent || 0;
