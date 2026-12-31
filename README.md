@@ -198,7 +198,7 @@ Route A plan (added 23 Nov 2026): the page opens with a filterable timeline of t
 
 ## VisionBoard (/VisionBoard)
 
-Eric's yearly vision board, added 23 Dec 2026 from the mockup he approved. Signed in only; **Vision** in the bottom nav. Four pages share a header with three themes (Lounge, Library, Midnight; colours in `public/vbtheme.js`, textures and frames in `visionboard.css`). An older saved theme opens as Lounge:
+Eric's yearly vision board, added 23 Dec 2026 from the mockup he approved. Signed in only; **Vision** in the bottom nav. Four pages share a one-line header (on a phone the pages and themes fold under **Menu**) with three themes (Lounge, Library, Midnight; colours in `public/vbtheme.js`, textures and frames in `visionboard.css`). An older saved theme opens as Lounge:
 
 - **Board** (`/VisionBoard`): the North Star and counts; **All goals** (framed photo tiles for every goal, filter by area; a tile opens a side panel with the metric, now and target, how, the habits that build it and the check-ins) and **The lounge**, which opens first (a night penthouse photo, `public/vb-lounge.jpg`, with a live fire, candles and traffic from `public/vblounge.js`; each area takes an object in the room by its name, glowing books open single goals, and **Play jazz** plays music made in the browser); **Words to live by** (non-negotiables, keystone habits, mindset).
 - **On a phone** the Board opens on a **Carousel**: one goal card at a time, swipe or use the arrows, filter by area. The lounge and All goals are one tap away.

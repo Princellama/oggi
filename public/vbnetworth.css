@@ -9,3 +9,9 @@ body.vbnw { background: #EDE6DD; --wash: #F6F1EA; --bg: #FFFFFF; }
 .vbnw-pages a:hover { color: #1F2A44; }
 .vbnw-pages a[aria-current="page"] { color: #1F2A44; font-weight: 700; border-bottom-color: #B42D26; }
 .vbnw .nwp-top { background: rgba(237,230,221,.94); }
+@media (max-width: 760px) { /* one line of pages, swiped sideways */
+  .vbnw-head { flex-direction: row; align-items: center; gap: 18px; padding: calc(4px + env(safe-area-inset-top, 0px)) 0 0; }
+  .vbnw-brand span { display: none; }
+  .vbnw-pages { flex-wrap: nowrap; gap: 18px; overflow-x: auto; scrollbar-width: none; }
+  .vbnw-pages a { white-space: nowrap; }
+}

@@ -136,6 +136,10 @@
     if (e.target.matches("textarea[id]:not([id^='vb-f-'])")) LS("vb.note." + e.target.id, e.target.value);
     fire(e, "change");
   });
+  // The phone menu: opens under the top line, closes on a second tap, a tap elsewhere or Escape.
+  const menu = (on) => { const t = root.querySelector(".vb-top"), b = t && t.querySelector(".vb-menubtn"); if (!b) return; t.classList.toggle("open", on); b.setAttribute("aria-expanded", on ? "true" : "false"); };
+  document.addEventListener("click", (e) => { const t = root.querySelector(".vb-top"); if (!t) return; if (e.target.closest(".vb-menubtn")) menu(!t.classList.contains("open")); else if (!e.target.closest(".vb-menu") || e.target.closest("a")) menu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") menu(false); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && comp && comp.state.sel && page === "main") comp.setState({ sel: null }); });
 
   // One-page board as a PNG: html2canvas (vendored, MIT) on #vb-poster at full size.
