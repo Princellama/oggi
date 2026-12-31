@@ -107,10 +107,13 @@
     else patch(root, tmp);
     const art = document.getElementById("vb-lounge-art"); // the lounge drawing, drawn once and left alone by patch()
     if (art && !art.firstChild && window.VB_LOUNGE_SVG) art.innerHTML = window.VB_LOUNGE_SVG;
+    if (window.VBMotion) window.VBMotion.after(root);
     const box = document.getElementById("vb-actions");
     if (box && window.VBActions && box !== mounted) { mounted = box; window.VBActions.mount(box, { mode: "eric" }); }
   }
   let mounted = null;
+  const isPhone = window.matchMedia("(max-width: 700px)");
+  if (isPhone.addEventListener) isPhone.addEventListener("change", () => { if (comp && page === "main") draw(); });
   // A habit ticked on the tracker goes in the Actions log for that day (unticked comes out).
   window.vbHabitDone = function (habit, dayIndex, done) {
     const p = weekOf.split("-").map(Number); const d = new Date(p[0], p[1] - 1, p[2] + dayIndex);
@@ -214,6 +217,7 @@
         const s = Object.assign({}, saved.s);
         if (saved.weekOf !== weekOf) delete s.week;
         if (page === "main" && !LS("vb.lounge.v1")) { delete s.view; LS("vb.lounge.v1", 1); } // open on the new lounge once
+        if (page === "main" && isPhone.matches && !LS("vb.car.v1")) { delete s.view; LS("vb.car.v1", 1); } // and phones on the carousel once
         Object.assign(comp.state, s);
       }
       const th = LS("vb.theme"); // themes from before the Lounge restyle open as Lounge

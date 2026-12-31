@@ -204,3 +204,93 @@ html{background:#EDE6DD}
   .vb-spot-chips{display:flex}
 }
 @media (prefers-reduced-motion: reduce){.vb-scene *,.vb-spot-dot,.vb-area-goals,.vb-jazz-ico{animation:none!important}.vb-spot,.vb-spot .vb-plaque{transition:none}}
+
+
+/* ---------- "How I'll get there": the button on each card, and the climb chart it opens (vbclimb.js) ---------- */
+.vb-howbtn{font:inherit;width:100%;min-height:52px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 14px;cursor:pointer;text-align:left;color:inherit;background:transparent;border:1px solid var(--vb-line);border-radius:3px}
+.vb-howbtn:hover{border-color:var(--vb-brass);box-shadow:0 0 18px var(--vb-glow)}
+.vb-howbtn b{display:block;white-space:nowrap;font-size:12px;letter-spacing:.16em}
+.vb-howbtn small{font-size:14px;color:var(--vb-muted)}
+.vb-howbtn svg{width:112px;min-width:60px;height:34px;flex:0 1 112px;overflow:visible}
+.vb-howbtn path{fill:none;stroke:var(--vb-brass);stroke-width:2;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1}
+.vb-howbtn circle{fill:var(--vb-brass);opacity:0}
+.vb-howbtn.vb-in path{stroke-dashoffset:0;transition:stroke-dashoffset 1.5s ease-out .15s}
+.vb-howbtn.vb-in circle{opacity:1;transition:opacity .4s ease 1.2s}
+.vb-bar .vb-sweep{animation:none;transform:scaleX(0);transform-origin:0 50%}
+.vb-bar.vb-in .vb-sweep{transform:none;transition:transform 1.3s cubic-bezier(.2,.7,.2,1)}
+
+/* the phone carousel */
+.vb-carwrap{display:flex;flex-direction:column;gap:14px;margin:0 -16px}
+.vb-car{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 8vw 18px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.vb-car::-webkit-scrollbar{display:none}
+.vb-car > *{flex:0 0 84vw;box-sizing:border-box;scroll-snap-align:center;scroll-snap-stop:always;transform:scale(.94);opacity:.6;transition:transform .35s ease,opacity .35s ease}
+.vb-car > .vb-now{transform:none;opacity:1}
+.vb-car .vb-pic{overflow:hidden;border-bottom:1px solid var(--vb-brass)}
+.vb-car .vb-pic img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;transform:scale(1.02);transition:transform 6s ease-out}
+.vb-car .vb-now .vb-pic img{transform:scale(1.1)}
+.vb-carpos{display:flex;align-items:center;gap:14px;padding:0 8vw}
+.vb-carpos button{font:inherit;font-size:22px;width:48px;height:44px;flex:none;color:inherit;background:transparent;border:1px solid var(--vb-line);border-radius:3px;cursor:pointer}
+.vb-carpos button:disabled{opacity:.35;cursor:default}
+.vb-carpos div{flex:1;text-align:center;font-size:15px;color:var(--vb-muted)}
+.vb-carpos u{display:block;height:2px;margin-top:6px;background:var(--vb-line);text-decoration:none}
+.vb-carpos i{display:block;height:2px;background:var(--vb-brass);transform:scaleX(0);transform-origin:0 50%;transition:transform .3s ease}
+.vb-filterrow{display:flex;flex-wrap:wrap;gap:8px}
+@media (max-width:700px){.vb-filterrow.vb-swipe{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:0 16px;scrollbar-width:none}.vb-filterrow.vb-swipe button{flex:none}}
+
+/* the climb */
+.vbc{width:min(880px,calc(100vw - 32px));max-width:none;max-height:min(92vh,900px);box-sizing:border-box;padding:0;overflow-y:auto;border:1px solid var(--c-accent);border-radius:4px;background:var(--c-card);color:var(--c-ink);font:18px/1.5 var(--c-body);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.vbc[open]{animation:vbcUp .4s cubic-bezier(.2,.8,.2,1)}
+.vbc::backdrop{background:rgba(0,0,0,.62);animation:vbFade .3s ease-out}
+@keyframes vbcUp{from{transform:translateY(36px);opacity:0}}
+.vbc-in{padding:26px 30px 28px;display:flex;flex-direction:column;gap:14px}
+.vbc-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.vbc-eye{font-size:12px;letter-spacing:.16em;font-weight:700;color:var(--c-accent)}
+.vbc h2{margin:2px 0 0;font:600 30px/1.15 var(--c-display)}
+.vbc h3{margin:0 0 6px;font:600 21px/1.2 var(--c-display)}
+.vbc-btn{font:inherit;font-size:16px;min-height:44px;padding:6px 18px;flex:none;cursor:pointer;color:var(--c-ink);background:transparent;border:1px solid var(--c-line);border-radius:3px}
+.vbc-btn:hover{border-color:var(--c-accent)}
+.vbc-btn:focus-visible{outline:3px solid var(--c-accent);outline-offset:2px}
+.vbc-count .vbc-btn{background:var(--c-accent);color:var(--c-on);border-color:var(--c-accent);font-weight:700}
+.vbc-count{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.vbc-num{display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px;font-variant-numeric:tabular-nums lining-nums}
+.vbc-big{font:700 42px/1 var(--c-body);font-variant-numeric:tabular-nums lining-nums;color:var(--c-accent)}
+.vbc-day{color:var(--c-muted)}
+.vbc-plot svg{display:block;overflow:visible}
+.vbc-plot text{font-family:var(--c-body);font-variant-numeric:lining-nums}
+.vbc-plot .t{font-size:13px;fill:var(--c-muted)}
+.vbc-plot .v{font-size:15px;font-weight:700;fill:var(--c-ink)}
+.vbc-plot .ax{stroke:var(--c-muted);stroke-width:1.2;fill:none}
+.vbc-plot .gr{stroke:var(--c-line);stroke-width:1;opacity:.6}
+.vbc-plot .td{stroke:var(--c-accent2);stroke-width:1.5;stroke-dasharray:3 4}
+.vbc-plot .gh{fill:none;stroke:var(--c-muted);stroke-width:1.5;stroke-dasharray:2 6;opacity:.7}
+.vbc-plot .ln{fill:none;stroke:var(--c-accent);stroke-width:3.5;stroke-linejoin:round}
+.vbc-plot .wk{fill:var(--c-accent2);opacity:.3;transform-box:fill-box;transform-origin:50% 100%;transform:scaleY(0)}
+.vbc-plot .wk.on{transform:none;transition:transform .45s cubic-bezier(.2,.9,.3,1.3)}
+.vbc-plot .rn{fill:var(--c-ink);stroke:var(--c-accent);stroke-width:2.5}
+.vbc-plot .hl{fill:var(--c-accent);opacity:.28}
+.vbc-plot .ck{fill:var(--c-card);stroke:var(--c-muted);stroke-width:1.5}
+.vbc-plot .in{font-size:12px;font-weight:700;fill:var(--c-muted)}
+.vbc-plot .rg{fill:none;stroke:var(--c-accent);stroke-width:2;opacity:0}
+.vbc-plot .lb{opacity:0}
+.vbc-plot .on .ck{fill:var(--c-accent);stroke:var(--c-accent)}
+.vbc-plot .on .in{fill:var(--c-on)}
+.vbc-plot .on .pop{animation:vbcPop .5s cubic-bezier(.2,1.6,.4,1)}
+.vbc-plot .on .rg{animation:vbcRing .8s ease-out}
+.vbc-plot .on .lb{opacity:1;transition:opacity .3s}
+@keyframes vbcPop{from{transform:scale(.3)}}
+@keyframes vbcRing{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(3.4)}}
+.vbc-motto{margin:0;text-align:center;font:italic 500 21px/1.3 var(--c-display)}
+.vbc-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:20px 30px;border-top:1px solid var(--c-line);padding-top:16px}
+.vbc-stops{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.vbc-stops li{display:flex;gap:10px;align-items:flex-start;color:var(--c-muted);transition:color .4s}
+.vbc-stops li.on{color:var(--c-ink)}
+.vbc-tick{flex:none;width:24px;height:24px;margin-top:2px;border-radius:50%;box-sizing:border-box;border:1px solid var(--c-muted);display:grid;place-items:center;font-size:13px;font-weight:700;line-height:1;font-variant-numeric:lining-nums;transition:background .3s,color .3s}
+.vbc-stops li.on .vbc-tick{background:var(--c-accent);border-color:var(--c-accent);color:var(--c-on)}
+.vbc-how{margin:0;padding-left:20px}
+.vbc-note{color:var(--c-muted);margin:8px 0 0}
+@media (max-width:700px){
+  .vbc{width:100vw;max-height:94dvh;margin:auto 0 0;border-width:1px 0 0;border-radius:10px 10px 0 0}
+  .vbc-in{padding:18px 16px calc(22px + env(safe-area-inset-bottom));gap:10px}
+  .vbc h2{font-size:25px}.vbc-big{font-size:34px}.vbc-motto{font-size:19px}
+}
+@media (prefers-reduced-motion: reduce){.vbc,.vbc *,.vbc::backdrop,.vb-car > *,.vb-car img,.vb-carpos i,.vb-howbtn *,.vb-bar .vb-sweep{animation:none!important;transition:none!important}}
