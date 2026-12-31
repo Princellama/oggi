@@ -586,6 +586,7 @@
 
     // bottom band
     const bot = h("div", { class: "wrap" });
+    const vbn = visionBlock(); if (vbn) bot.append(vbn);
     bot.append(h("div", { class: "xt-pair" }, xteinkBlock(), focusBlock()));
     const open = openNeeds();
     bot.append(h("div", { class: "mapblock" },
@@ -626,6 +627,31 @@
     }
     if (!isDesk()) bot.append(renderChanges());
     pane.append(h("div", null, bot));
+  }
+
+  // VisionBoard check-ins: from a week before each date until something is logged toward it (or a week past).
+  let vbDue = null, vbDueAt = 0;
+  function visionBlock() {
+    const n0 = nowD(), today = n0.getFullYear() + "-" + String(n0.getMonth() + 1).padStart(2, "0") + "-" + String(n0.getDate()).padStart(2, "0");
+    if (Date.now() - vbDueAt > 5 * 60e3) {
+      vbDueAt = Date.now();
+      fetch("/api/visionboard/due?d=" + today, { credentials: "same-origin" }).then((r) => (r.ok ? r.json() : null)).catch(() => null)
+        .then((j) => { if (j && JSON.stringify(j) !== JSON.stringify(vbDue)) { vbDue = j; rerenderListOnly(); } });
+    }
+    if (!vbDue || store.get("vbDueHid") === today) return null;
+    const list = vbDue.groups.concat(vbDue.quarters.map((q) => ({ ...q, items: [{ goal: q.q.slice(5) + " check-in", t: "five questions with Claude" }] }))).sort((a, b) => a.d.localeCompare(b.d));
+    if (!list.length) return null;
+    const when = (g) => new Date(g.d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" }) + " · " + (g.days === 0 ? "today" : g.days === 1 ? "tomorrow" : g.days > 1 ? `in ${g.days} days` : g.days === -1 ? "yesterday" : `${-g.days} days ago`);
+    const ask = "Let's do my VisionBoard check-in. In my Notion, open the page \"VisionBoard actions\" and read its guide block. Ask me where I landed on each goal due around " + today + ", one at a time, and log each answer there the way the guide says." + (vbDue.quarters.length ? " Then ask me the quarterly questions for " + vbDue.quarters[0].q + " and save my answers." : "");
+    const box = h("div", { class: "blk vbdue" }, h("h2", { class: "sec" }, "Vision check-ins ", h("a", { class: "xt-coach", href: "/VisionBoard", text: "· Board →" })));
+    const ul = h("ul", { class: "focus-list" });
+    let k = 0; const total = list.reduce((n, g) => n + g.items.length, 0);
+    for (const g of list) for (const it of g.items) if (k++ < 5) ul.append(h("li", { class: "focus-item" }, h("span", { class: "focus-main" }, h("b", { text: it.goal }), h("span", { text: " · " + it.t }), h("span", { class: "quiet vbdue-when", text: when(g) }))));
+    box.append(ul);
+    if (total > 5) box.append(h("p", { class: "quiet", text: `And ${total - 5} more on your board.` }));
+    box.append(h("div", { class: "row" }, ext(h("a", { class: "btn small", href: "https://claude.ai/new?q=" + encodeURIComponent(ask), text: "Check in with Claude" })),
+      h("button", { class: "textlink", type: "button", text: "Not today", onclick: () => { store.set("vbDueHid", today); rerenderListOnly(); } })));
+    return box;
   }
 
   // Focus sessions: today's FLOWN bookings (from /flown), each with its host, time and a Join link.

@@ -954,3 +954,7 @@ ol.items li.child { margin-left: 22px; padding-left: 12px; border-left: 1px dash
 .focus-time { font-variant-numeric: tabular-nums; font-size: 13px; white-space: nowrap; }
 .focus-main { min-width: 0; }
 .focus-live { color: var(--dk-fg-B8862B, #B8862B); font-weight: 600; }
+
+/* VisionBoard check-ins on Today */
+.vbdue-when { display: block; }
+.vbdue .row { display: flex; align-items: center; gap: 16px; margin-top: 12px; }

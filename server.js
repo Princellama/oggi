@@ -1386,7 +1386,8 @@ app.get(["/VisionBoard", "/VisionBoard/", "/VisionBoard/:sub"], (req, res) => {
 });
 app.get("/api/visionboard", requireAuth, wrap(async (req, res) => {
   res.set("Cache-Control", "no-store");
-  res.json(await vboard.getData());
+  const [d, p] = await Promise.all([vboard.getData(), vacts.progress().catch((e) => { console.error("vb progress", e.message); return { dots: {}, checkins: {} }; })]);
+  res.json(Object.assign(d, p));
 }));
 const vbStr = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
 app.put("/api/visionboard/goal/:id", requireAuth, wrap(async (req, res) => {
@@ -1489,11 +1490,16 @@ app.get("/api/v/:token/networth", vWrap(async (req, res) => {
 }));
 
 // ---------- VisionBoard Actions log (vbactions.js) ----------
+// Check-ins due soon, for the reminder on Oggi's Today page. d is the day on Eric's own clock.
+app.get("/api/visionboard/due", requireAuth, wrap(async (req, res) => {
+  const d = String(req.query.d || ""); if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || isNaN(Date.parse(d))) throw bad("date");
+  res.set("Cache-Control", "no-store"); res.json(await vacts.due(d));
+}));
 const vaId = (v) => { const id = String(v || ""); if (!/^[\w-]{1,80}$/.test(id)) throw bad("id"); return id; };
 app.get("/api/visionboard/actions", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await vacts.mine()); }));
 app.post("/api/visionboard/actions", requireAuth, wrap(async (req, res) => {
   const did = vbStr(req.body.did, 200); if (!did) throw bad("Write what you did.");
-  res.json({ id: await vacts.win({ did, goal: vbGoal(req.body.goal) }) });
+  res.json({ id: await vacts.win({ did, goal: vbGoal(req.body.goal), n: typeof req.body.n === "number" ? req.body.n : undefined }) });
 }));
 app.put("/api/visionboard/actions/habit", requireAuth, wrap(async (req, res) => {
   const habit = vaId(req.body.habit); const date = String(req.body.date || "");

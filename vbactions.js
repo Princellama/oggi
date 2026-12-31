@@ -29,13 +29,13 @@ async function children(id) {
 }
 
 async function load(fresh) {
-  if (!vb.useNotion()) { mem = mem || { at: 0, page: null, months: {} }; return mem; }
+  if (!vb.useNotion()) { mem = mem || { at: 0, page: null, months: {}, checkins: {}, guide: null }; return mem; }
   if (!fresh && cache && Date.now() - cache.at < 30_000) return cache;
-  const next = { at: Date.now(), page: null, months: {} };
+  const next = { at: Date.now(), page: null, months: {}, checkins: {}, guide: null };
   for (const b of await children(await vb.keyPage())) if (b.type === "child_page" && b.child_page.title === PAGE_TITLE) next.page = b.id;
   if (next.page) for (const b of await children(next.page)) {
     if (b.type !== "code") continue;
-    try { const o = JSON.parse(plain(b)); if (o.actions && o.month) next.months[o.month] = { blockId: b.id, list: o.list || [] }; } catch { /* not ours */ }
+    try { const o = JSON.parse(plain(b)); if (o.actions && o.month) next.months[o.month] = { blockId: b.id, list: o.list || [] }; else if (o.checkin && o.quarter) next.checkins[o.quarter] = { at: o.at, answers: o.answers || {} }; else if (o.guide) next.guide = { blockId: b.id, text: plain(b) }; } catch { /* not ours */ }
   }
   return (cache = next);
 }
@@ -84,6 +84,7 @@ const habit = (habitId, date, done) => queued(async () => {
 const win = (f) => queued(async () => {
   const st = await load(true);
   const a = { id: newId(), at: new Date().toISOString(), src: "win", did: f.did, goals: f.goal ? [f.goal] : [], mentor: true, reactions: {}, comments: [] };
+  if (typeof f.n === "number" && isFinite(f.n)) a.n = f.n;
   await saveMonth(st, put(st, a));
   return a.id;
 });
@@ -145,6 +146,23 @@ function line(a, titles, x) {
   const gs = (a.goals || []).includes("all") ? "all" : (a.goals || []).map((g) => titles[g]).filter(Boolean).map(t);
   return { id: a.id, at: a.at, src: a.src, did: t(a.did), toward: gs === "all" ? "all" : gs, mentor: a.mentor !== false };
 }
+// Claude writes goals into the log by id or by name ("pull-ups"). A name counts only when it fits one goal;
+// anything else is dropped, so a mentor never sees an action that can't be tied to a shared goal.
+const wordsOf = (t) => String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+function goalId(ref, goals) {
+  if (ref === "all" || goals.some((g) => g.id === ref)) return ref;
+  const w = wordsOf(ref); if (!w.length) return null;
+  const exact = goals.filter((g) => wordsOf(g.title).join(" ") === w.join(" "));
+  const hits = exact.length ? exact : goals.filter((g) => { const t = new Set(wordsOf(g.title)); return w.every((x) => t.has(x)); });
+  return hits.length === 1 ? hits[0].id : null;
+}
+function entries(st, d) {
+  const goals = d["main.GOALS"] || [];
+  return all(st).filter((a) => a && a.id && a.at).map((a) => {
+    const ids = (a.goals || []).map((g) => goalId(g, goals)).filter(Boolean);
+    return Object.assign({}, a, { goals: ids, lost: (a.goals || []).length > 0 && !ids.length });
+  });
+}
 const sorted = (list) => list.slice().sort((p, q) => q.at.localeCompare(p.at));
 
 async function mine() {
@@ -154,7 +172,7 @@ async function mine() {
   return {
     emoji: EMOJI,
     goals: (d["main.GOALS"] || []).map((g) => ({ id: g.id, title: g.title })),
-    actions: sorted(all(st)).slice(0, 300).map((a) => Object.assign(line(a, titles), {
+    actions: sorted(entries(st, d)).slice(0, 300).map((a) => Object.assign(line(a, titles), {
       reactions: Object.entries(a.reactions || {}).map(([e, names]) => ({ e, n: names.length, names, mine: names.some((n) => n.toLowerCase() === "eric") })),
       comments: (a.comments || []).map((c) => ({ id: c.id, at: c.at, mine: c.by === "eric", name: c.name, text: c.text })),
     })),
@@ -167,16 +185,79 @@ async function forMentor(shown, x, guest) {
   const d = await vb.getData();
   const titles = Object.fromEntries((d["main.GOALS"] || []).filter((g) => shown.has(g.id)).map((g) => [g.id, g.title]));
   const st = await load();
-  const ok = (a) => a.mentor !== false && ((a.goals || []).includes("all") || (a.src === "win" && !(a.goals || []).length) || (a.goals || []).some((g) => shown.has(g)));
+  const ok = (a) => a.mentor !== false && ((a.goals || []).includes("all") || (a.src === "win" && !a.lost && !a.goals.length) || (a.goals || []).some((g) => shown.has(g)));
   const g = String(guest || "").toLowerCase();
   return {
     emoji: EMOJI,
     allow: ok,
-    actions: sorted(all(st).filter(ok)).slice(0, 150).map((a) => Object.assign(line(a, titles, x), {
+    actions: sorted(entries(st, d).filter(ok)).slice(0, 150).map((a) => Object.assign(line(a, titles, x), {
       reactions: Object.entries(a.reactions || {}).map(([e, names]) => ({ e, n: names.length, mine: !!g && names.some((n) => n.toLowerCase() === g) })),
       comments: (a.comments || []).map((c) => ({ id: c.id, at: c.at, mine: c.by === "eric", name: c.by === "eric" ? "Eric" : c.name, text: c.text })),
     })),
   };
 }
 
-module.exports = { EMOJI, habit, win, fromOggi, setMentor, remove, react, comment, uncomment, mine, forMentor, matchGoals };
+// ---------- progress: real numbers for the climb chart, and what is due soon for Oggi's Today page ----------
+const day = (iso) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Pacific/Honolulu" });
+const addDays = (d, n) => new Date(Date.parse(d + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+const daysTo = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 864e5);
+
+async function progress() {
+  const d = await vb.getData(); const st = await load();
+  const dots = {};
+  for (const a of entries(st, d).sort((p, q) => p.at.localeCompare(q.at))) if (typeof a.n === "number" && isFinite(a.n)) for (const g of a.goals) if (g !== "all") (dots[g] = dots[g] || []).push({ d: day(a.at), v: a.n });
+  guide(d).catch((e) => console.error("vb guide", e.message));
+  return { dots, checkins: st.checkins };
+}
+
+// Check-ins from a week ahead to a week past. A goal is done once something is logged toward it in the week
+// before its date or after. A quarter shows until its answers are saved.
+const QUARTERS = [["Q1", "03-31"], ["Q2", "06-30"], ["Q3", "09-30"], ["Q4", "12-31"]];
+async function due(today) {
+  const d = await vb.getData(); const st = await load(); const log = entries(st, d);
+  const by = {}; const checks = [];
+  for (const g of d["main.GOALS"] || []) for (const c of g.checks || []) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.d || "")) continue;
+    checks.push(c.d);
+    const n = daysTo(today, c.d); if (n > 7 || n < -7) continue;
+    const from = addDays(c.d, -7);
+    if (log.some((a) => a.src !== "habit" && a.goals.includes(g.id) && day(a.at) >= from)) continue;
+    (by[c.d] = by[c.d] || []).push({ goal: g.title, t: c.t });
+  }
+  const quarters = [];
+  for (const y of new Set(checks.map((c) => c.slice(0, 4)))) QUARTERS.forEach(([q, md], i) => {
+    const e = `${y}-${md}`, n = daysTo(today, e);
+    if (n > 7 || n < -7 || st.checkins[`${y}-${q}`]) return;
+    if (checks.some((c) => c.slice(0, 4) === y && Math.floor((Number(c.slice(5, 7)) - 1) / 3) === i)) quarters.push({ q: `${y}-${q}`, d: e, days: n });
+  });
+  guide(d).catch((e) => console.error("vb guide", e.message));
+  return { groups: Object.keys(by).sort().map((k) => ({ d: k, days: daysTo(today, k), items: by[k] })), quarters };
+}
+
+// The goals are encrypted in the repo, so Oggi keeps a plain guide on the same private Notion page: how to log,
+// and each goal's name, target and check-ins. A Claude chat reads it before it writes.
+const HOW = [
+  "Oggi writes this block; edits here are overwritten. It tells Claude how to log for Eric's VisionBoard.",
+  "To log an action, add an entry to the list of the code block whose month matches (UTC); if there is none, add a new JSON code block {\"actions\":1,\"month\":\"YYYY-MM\",\"list\":[]}.",
+  "Entry: {\"id\":\"<16 random hex>\",\"at\":\"<UTC time, ending in Z>\",\"src\":\"win\",\"did\":\"12 pull-ups in one set\",\"goals\":[\"<goal id from below>\"],\"n\":12,\"mentor\":true,\"reactions\":{},\"comments\":[]}.",
+  "n is the goal's own measure as a plain number (300K is 300000). It puts a dot on the climb chart, so leave n out when the number measures something else. Set mentor to false when the entry names a client.",
+  "Quarterly check-in: ask Eric the five questions one at a time, then add a JSON code block {\"checkin\":1,\"quarter\":\"2027-Q1\",\"at\":\"<UTC time>\",\"answers\":{\"moved\":\"\",\"metric\":\"\",\"missed\":\"\",\"habits\":\"\",\"change\":\"\"}}.",
+  "Questions: moved = Which goal moved the most this quarter, and what made it move? metric = Where does each metric stand against its check-in? missed = Which check-in did you miss, and what got in the way? habits = Which habits held, and which non-negotiable slipped? change = What will you change for next quarter?",
+  "Keep every block valid JSON and leave all other entries as they are.",
+];
+let guided = "";
+const guide = (d) => queued(async () => {
+  if (!vb.useNotion() || !d.editable) return;
+  const text = JSON.stringify({ guide: 1, how: HOW, goals: (d["main.GOALS"] || []).map((g) => ({ id: g.id, title: g.title, metric: g.metric, now: g.now, target: g.target, checks: (g.checks || []).map((c) => `${c.d} ${c.t}`) })) }, null, 1);
+  if (text === guided || text.length > 90_000) return;
+  const st = await load(true);
+  if (!st.page) return; // made with the first entry
+  if (!st.guide || st.guide.text !== text) {
+    const code = { rich_text: chunks(text), language: "json" };
+    if (st.guide) await vb.api("PATCH", `/blocks/${st.guide.blockId}`, { code });
+    else await vb.api("PATCH", `/blocks/${st.page}/children`, { children: [{ type: "code", code }] });
+  }
+  guided = text;
+});
+
+module.exports = { progress, due, goalId, EMOJI, habit, win, fromOggi, setMentor, remove, react, comment, uncomment, mine, forMentor, matchGoals };

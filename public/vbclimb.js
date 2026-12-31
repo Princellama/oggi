@@ -64,7 +64,7 @@
     const tgt = String(g.target || "");
     const pre = numeric && /[$€£]$/.test(tgt.slice(0, tn.i)) ? tgt[tn.i - 1] : "";
     const post = numeric ? ((/^\s?[KkMm](?![A-Za-z])|^\s?%/.exec(tgt.slice(tn.i + tn.len)) || [""])[0].trim()) : "";
-    return { pts, numeric, t0, t1, fmt: (v) => pre + num(v) + post };
+    return { pts, numeric, t0, t1, v0: numeric ? nn.v : null, v1: numeric ? tn.v : null, fmt: (v) => pre + num(v) + post };
   }
 
   // Smooth line through the points that never dips between them (Fritsch-Carlson).
@@ -86,6 +86,23 @@
     };
   }
 
+  // Real numbers logged with Claude, as points on the same scale. The last one from before the year starts the line.
+  function actual(P, dots) {
+    if (!P.numeric || !dots || !dots.length) return [];
+    const out = [{ t: P.t0, v: P.v0, base: true }];
+    for (const q of dots) {
+      const t = utc(q.d), z = out[out.length - 1];
+      if (t <= P.t0) out[0] = { t: P.t0, v: q.v, base: false }; else if (t > P.t1) continue; else if (z.t === t) z.v = q.v; else out.push({ t, v: q.v });
+    }
+    for (const q of out) q.p = (q.v - P.v0) / (P.v1 - P.v0);
+    return out.length > 1 || !out[0].base ? out : [];
+  }
+  function latest(g, dots) {
+    const P = plan(g), a = actual(P, dots); if (!a.length) return null;
+    const v = a[a.length - 1].v;
+    return { text: P.fmt(v), pct: P.v1 > P.v0 && P.v1 > 0 ? Math.max(0, Math.min(100, Math.round(v / P.v1 * 100))) : null };
+  }
+
   // The small line on each card's button (viewBox 0 0 120 34).
   function spark(g) {
     const P = plan(g), f = curve(P.pts), a = P.t0, b = P.pts[P.pts.length - 1].t; let s = "";
@@ -99,19 +116,26 @@
   const H = (tag, at, ...kids) => { const e = document.createElement(tag); for (const k in at || {}) { if (k.startsWith("on")) e.addEventListener(k.slice(2), at[k]); else if (at[k] != null) e.setAttribute(k, at[k]); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c); return e; };
 
   let raf = 0;
-  function open(g, T) {
+  function open(g, T, dots) {
     const old = document.getElementById("vbc"); if (old) old.remove();
-    const P = plan(g), f = curve(P.pts), last = P.pts[P.pts.length - 1], stops = P.pts.slice(1);
+    const P = plan(g), f = curve(P.pts), last = P.pts[P.pts.length - 1], stops = P.pts.slice(1), you = actual(P, dots);
     const big = H("strong", { class: "vbc-big" }), day = H("span", { class: "vbc-day" });
+    // Ahead or behind: the latest number against where the plan is that day.
+    function verdict() {
+      const z = you[you.length - 1], up = P.v1 > P.v0, want = P.v0 + (P.v1 - P.v0) * f(z.t), gap = (z.v - want) * (up ? 1 : -1);
+      const a = P.fmt(z.v), n = P.fmt(Math.abs(gap)), same = P.fmt(want) === a || Number(n.replace(/[^\d.]/g, "")) === 0;
+      return a + " on " + label(z.t) + ": " + (z.p >= 1 ? "goal reached" : same ? "right on plan" : n + (gap > 0 ? " ahead of plan" : " behind plan"));
+    }
     const plot = H("div", { class: "vbc-plot", role: "img", "aria-label": "The plan for " + g.title + ": from " + (g.now || "now") + " to " + (g.target || "the goal") + " by " + label(last.t) + ", with " + stops.length + (stops.length === 1 ? " checkpoint." : " checkpoints.") });
     const rows = stops.map((s, i) => H("li", {}, H("span", { class: "vbc-tick", "aria-hidden": "true" }, s.goal ? "★" : String(i + 1)), H("span", {}, H("b", {}, label(s.t)), " " + s.text)));
     const replay = H("button", { type: "button", class: "vbc-btn", onclick: () => play() }, "Play again");
     const close = H("button", { type: "button", class: "vbc-btn", onclick: () => dlg.close() }, "Close");
     const dlg = H("dialog", { id: "vbc", class: "vbc", "aria-label": "How I'll get there: " + g.title },
       H("div", { class: "vbc-in" },
-        H("div", { class: "vbc-head" }, H("div", {}, H("span", { class: "vbc-eye" }, "HOW I’LL GET THERE · THE PLAN"), H("h2", {}, g.title)), close),
+        H("div", { class: "vbc-head" }, H("div", {}, H("span", { class: "vbc-eye" }, you.length ? "HOW I’LL GET THERE" : "HOW I’LL GET THERE · THE PLAN"), H("h2", {}, g.title)), close),
         H("div", { class: "vbc-count" }, H("span", { class: "vbc-num", "aria-hidden": "true" }, big, day), replay),
         plot,
+        you.length > 0 && H("p", { class: "vbc-key" }, H("span", { class: "k-plan" }, "Plan"), H("span", { class: "k-you" }, "You"), H("b", {}, verdict())),
         H("p", { class: "vbc-motto" }, "Just become 1% better. Do something, and repetition will get you there."),
         H("div", { class: "vbc-cols" },
           H("div", {}, H("h3", {}, "Checkpoints"), H("ol", { class: "vbc-stops" }, rows), !(g.checks || []).length && H("p", { class: "vbc-note" }, "No check-ins yet. Add some with Edit on the board and they'll show on the line.")),
@@ -126,7 +150,7 @@
     window.addEventListener("resize", onSize);
     document.body.appendChild(dlg); dlg.showModal();
 
-    let X, Y, clip, run, halo, bars, marks;
+    let X, Y, clip, run, halo, bars, marks, yous;
     function build() {
       const W = w0 = plot.clientWidth, small = W < 560, Ht = small ? 270 : 360;
       const L = small ? 46 : 66, R = small ? 18 : 30, top = 34, bot = 40, base = Ht - bot;
@@ -151,18 +175,25 @@
       clip = S("rect", { x: 0, y: 0, width: 0, height: Ht });
       const cp = S("clipPath", { id: "vbc-clip" }); cp.append(clip);
       const now = Date.now();
-      if (now > P.t0 && now < P.t1) svg.append(S("line", { x1: X(now), x2: X(now), y1: top - 8, y2: base, class: "td" }), txt(X(now), top - 12, "Today", "t", "middle"));
+      if (now > P.t0 && now < P.t1) svg.append(S("line", { x1: X(now), x2: X(now), y1: top - 8, y2: base, class: "td" }), txt(Math.max(X(now) - 16, L + 62), 18, "Today", "t"));
       svg.append(cp, S("path", { d, class: "gh" }), S("path", { d, class: "ln", "clip-path": "url(#vbc-clip)" }));
+      // what really happened, over the plan
+      yous = [];
+      if (you.length) {
+        const cy = (q) => Y(Math.max(-.05, Math.min(1.06, q.p)));
+        svg.append(S("path", { d: you.map((q, i) => (i ? "L" : "M") + X(q.t).toFixed(1) + " " + cy(q).toFixed(1)).join(""), class: "yl", "clip-path": "url(#vbc-clip)" }));
+        you.forEach((q) => { if (q.base) return; const c = S("circle", { cx: X(q.t), cy: cy(q), r: 5, class: "yd" }); c._t = q.t; yous.push(c); });
+      }
       let px = -99, py = -99;
       marks = stops.map((q, i) => {
         const x = X(q.t), y = Y(q.p), m = S("g", { class: "mk" + (q.goal ? " goal" : "") }); m._t = q.t;
         const inner = S("g", { transform: "translate(" + x + " " + y + ")" }), pop = S("g", { class: "pop" });
         pop.append(S("circle", { r: 9, class: "rg" }), S("circle", { r: q.goal ? 11 : 9, class: "ck" }), S("text", { y: 4.5, "text-anchor": "middle", class: "in" }, q.goal ? "★" : String(i + 1)));
         inner.append(pop); m.append(inner);
-        if (q.v != null && (Math.abs(x - px) > 34 || Math.abs(y - py) > 18)) { m.append(txt(Math.min(x - (q.goal ? 0 : 4), W - 4), y - 16, P.fmt(q.v), "v lb", x > W - 40 ? "end" : "middle")); px = x; py = y; }
+        if (q.v != null && (Math.abs(x - px) > 34 || Math.abs(y - py) > 18)) { const low = !q.goal && you.length && q.t < you[you.length - 1].t + 20 * DAY; m.append(txt(low ? x + 10 : Math.min(x - (q.goal ? 0 : 4), W - 4), low ? y + 20 : y - 16, P.fmt(q.v), "v lb", low ? "start" : x > W - 40 ? "end" : "middle")); px = x; py = y; }
         svg.append(m); return m;
       });
-      halo = S("circle", { r: 13, class: "hl" }); run = S("circle", { r: 5.5, class: "rn" }); svg.append(halo, run);
+      halo = S("circle", { r: 13, class: "hl" }); run = S("circle", { r: 5.5, class: "rn" }); svg.append(...yous, halo, run);
       plot.replaceChildren(svg);
     }
     function frame(t) {
@@ -170,6 +201,7 @@
       clip.setAttribute("width", x);
       for (const c of [run, halo]) { c.setAttribute("cx", x); c.setAttribute("cy", y); c.style.opacity = t >= last.t ? 0 : ""; }
       for (const b of bars) b.classList.toggle("on", b._t <= t);
+      for (const c of yous) c.classList.toggle("on", c._t <= t);
       marks.forEach((m, i) => { const on = m._t <= t; m.classList.toggle("on", on); rows[i].classList.toggle("on", on); });
       const hit = stops.filter((s) => s.t <= t).pop();
       big.textContent = P.numeric ? P.fmt(P.pts[0].v + (last.v - P.pts[0].v) * p) : hit ? (hit.goal ? "Goal" : "Checkpoint " + (stops.indexOf(hit) + 1)) : "Start";
@@ -191,7 +223,7 @@
     }
     build(); play();
   }
-  window.VBClimb = { open, spark, plan };
+  window.VBClimb = { open, spark, plan, actual, latest };
 
   // ---------- small motion on the board ----------
   const seen = new WeakSet(); let io = null;
