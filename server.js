@@ -30,6 +30,7 @@ const parli = DEMO ? require("./parli-demo") : require("./parli");
 const vboard = require("./visionboard");
 const vacts = require("./vbactions");
 const meowlog = require("./meowlog");
+const chours = require("./hours");
 const vshare = require("./vbshare");
 
 const PORT = process.env.PORT || 8080;
@@ -721,6 +722,7 @@ app.put("/api/meow/roll", requireAuth, wrap(async (req, res) => {
     for (const [k, t] of Object.entries(p.names || {}).slice(0, 30)) if (plan.blocks[k]) plan.names[k] = vbStr(t, 120);
   }
   await meowlog.roll(date, Array.isArray(req.body.ids) ? req.body.ids.slice(0, 40).map(mId) : null, plan); res.json({ ok: true });
+  if (plan && req.body.ids) chours.fromPlan(date, plan.blocks).catch((e) => console.error("client hours", e.message));
 }));
 // The day calendar where Meow stacks the open items. It reads /api/brief and closes items through
 // PATCH /api/item/:id like the rest of Oggi; the plan for the day stays on the device.
@@ -1253,6 +1255,18 @@ function cpaMeetingFields(b) {
   return f;
 }
 app.get("/api/cpa", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(await cstore.getAll()); }));
+// Hours: time per client against the flat fee (hours.js). Its own tab and route, so it never shows on a client's page.
+const hMonth = (v) => { if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(v || "")) throw bad("month"); return v; };
+const hMoney = (v) => { const n = Math.round(Number(v) || 0); if (!(n >= 0 && n <= 1e6)) throw bad("amount"); return n; };
+app.get("/api/cpa/hours", requireAuth, wrap(async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(await chours.view(hMonth(req.query.month), await cstore.getAll(), async (id) => store.toItem(await store.getPage(id))));
+}));
+app.put("/api/cpa/hours/rate", requireAuth, wrap(async (req, res) => { const n = hMoney(req.body.rate); if (!n) throw bad("rate"); await chours.setRate(n); res.json({ ok: true }); }));
+app.put("/api/cpa/hours/fee/:id", requireAuth, wrap(async (req, res) => { await chours.setFee(mId(req.params.id), { monthly: hMoney(req.body.monthly), yearly: hMoney(req.body.yearly) }); res.json({ ok: true }); }));
+app.put("/api/cpa/hours/assign", requireAuth, wrap(async (req, res) => { await chours.assign(hMonth(req.body.month), mId(req.body.item), req.body.client ? mId(req.body.client) : null); res.json({ ok: true }); }));
+app.post("/api/cpa/hours/time", requireAuth, wrap(async (req, res) => { const min = Math.round(Number(req.body.min)); if (!(min >= 1 && min <= 1440)) throw bad("minutes"); await chours.addTime({ client: mId(req.body.client), min, date: mDate(req.body.date), note: String(req.body.note || "").slice(0, 120) }); res.json({ ok: true }); }));
+app.delete("/api/cpa/hours/time/:month/:id", requireAuth, wrap(async (req, res) => { await chours.dropTime(hMonth(req.params.month), mId(req.params.id)); res.json({ ok: true }); }));
 app.patch("/api/cpa/client/:id", requireAuth, wrap(async (req, res) => res.json(await cstore.updateClient(req.params.id, cpaClientFields(req.body)))));
 app.post("/api/cpa/client", requireAuth, wrap(async (req, res) => { const f = cpaClientFields(req.body); if (!f.name) throw bad("name"); res.json(await cstore.createClient({ status: "Active", ...f })); }));
 app.get("/api/cpa/client/:id/plan", requireAuth, wrap(async (req, res) => {

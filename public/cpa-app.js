@@ -110,7 +110,7 @@
   }
 
   // ---------- tabs ----------
-  function tab() { const p = location.pathname.replace(/\/+$/, ""); return /\/clients(\/|$)/.test(p) ? "clients" : p.endsWith("/deadlines") ? "deadlines" : /\/consulting(\/|$)/.test(p) ? "consulting" : "meetings"; }
+  function tab() { const p = location.pathname.replace(/\/+$/, ""); return /\/clients(\/|$)/.test(p) ? "clients" : p.endsWith("/deadlines") ? "deadlines" : p.endsWith("/hours") ? "hours" : /\/consulting(\/|$)/.test(p) ? "consulting" : "meetings"; }
   document.getElementById("tabs").addEventListener("click", (e) => {
     const a = e.target.closest("a[data-tab]"); if (!a) return;
     e.preventDefault(); history.pushState(null, "", a.getAttribute("href")); showNew = null; render(); window.scrollTo(0, 0);
@@ -120,9 +120,10 @@
   function render() {
     const t = tab();
     document.querySelectorAll("#tabs a").forEach((a) => a.setAttribute("aria-current", a.dataset.tab === t ? "page" : "false"));
+    { const nav = $("#tabs"), on = nav.querySelector("[aria-current=page]"); if (on && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 40; }
     const due = deadlines(todayIso(), 30).filter((d) => d.date >= todayIso())[0];
     $("#nextdue").innerHTML = due ? "Next due <b>" + esc(fmtDay(due.date, { month: "short", day: "numeric" })) + "</b> · " + esc(due.what) : "";
-    if (t === "clients") renderClients(); else if (t === "deadlines") renderDeadlines(); else if (t === "consulting") renderConsulting(); else renderMeetings();
+    if (t === "clients") renderClients(); else if (t === "deadlines") renderDeadlines(); else if (t === "hours") renderHours(); else if (t === "consulting") renderConsulting(); else renderMeetings();
   }
 
   // ---------- meetings ----------
@@ -864,6 +865,62 @@
     if (!shown.length) html += '<p class="quiet">Nothing due. Add services on the Clients tab.</p>';
     main.innerHTML = html + "</section>";
   }
+
+  // ---------- hours ----------
+  // What each client's flat fee works out to per hour, against the posted rate. A fee is a monthly retainer plus a yearly
+  // amount (returns and the like) spread over the twelve months.
+  let hr = null, hrMonth = "", hrBy = "month", hrOpen = null, hrLoading = false;
+  const hrs = (min) => { const h = min / 60; return h >= 10 ? Math.round(h) + " h" : (Math.round(h * 10) / 10) + " h"; };
+  const hrFee = (id) => { const f = (hr.fees || {})[id]; return f ? f.m + f.y / 12 : 0; };
+  const hrN = () => hrBy === "month" ? 1 : Number(hrMonth.slice(5)) - Number(hr.since.slice(5)) + 1; // months of fees to set against the hours
+  const shiftMonth = (m, n) => { const d = new Date(Date.UTC(+m.slice(0, 4), +m.slice(5) - 1 + n, 1)); return d.toISOString().slice(0, 7); };
+  async function loadHours() {
+    hrLoading = true;
+    try { hr = await api("GET", "/api/cpa/hours?month=" + hrMonth); hrLoading = false; if (tab() === "hours") renderHours(); }
+    catch (e) { hrLoading = false; if (e.message !== "signin") main.innerHTML = '<p class="err">Couldn\'t load the hours. ' + esc(e.message) + "</p>"; }
+  }
+  function hoursRow(c) {
+    const r = (hr.rows[c.id] || {})[hrBy] || { min: 0, est: 0, meet: 0 }, fee = hrFee(c.id), n = hrN(), paid = fee * n;
+    const covers = paid / hr.rate * 60, eff = r.min >= 15 && paid ? paid / (r.min / 60) : null, over = paid && r.min > covers, isOpen = hrOpen === c.id;
+    const f = hr.fees[c.id] || { m: 0, y: 0 };
+    let line = !fee ? "No fee entered yet" : money(paid) + " covers " + hrs(covers) + (eff == null ? "" : over ? " · " + hrs(r.min - covers) + " over" : " · " + hrs(covers - r.min) + " left");
+    const list = (hr.rows[c.id] || {}).list || [];
+    const from = { timer: "Meow timer", plan: "planned length", meeting: "meeting", added: "added" };
+    return '<article class="hr' + (over ? " over" : "") + '" data-hc="' + esc(c.id) + '"><button class="hr-top" data-hropen="' + esc(c.id) + '" aria-expanded="' + isOpen + '"><span class="hr-n">' + esc(c.name) + '<small>' + esc(line) + '</small></span><span class="hr-h">' + hrs(r.min) + '</span><span class="hr-r">' + (eff == null ? "—" : money(eff) + "<small>an hour</small>") + "</span></button>" +
+      (paid ? '<div class="hr-bar" role="img" aria-label="' + hrs(r.min) + " used of " + hrs(covers) + '"><i style="width:' + Math.min(100, r.min / covers * 100).toFixed(0) + '%"></i></div>' : "") +
+      (isOpen ? '<div class="hr-in"><div class="hr-f"><label class="field">Monthly fee<input type="number" min="0" step="1" inputmode="numeric" data-hrfee="m" value="' + (f.m || "") + '"></label><label class="field">Yearly fees (returns and such)<input type="number" min="0" step="1" inputmode="numeric" data-hrfee="y" value="' + (f.y || "") + '"></label><button class="btn primary" data-hrsave>Save fee</button></div>' +
+        '<form class="hr-f" data-hradd><label class="field">Add minutes<input type="number" name="min" min="1" max="1440" inputmode="numeric" required></label><label class="field">What for<input type="text" name="note" maxlength="120"></label><button class="btn" type="submit">Add time</button></form>' +
+        (list.length ? '<ul class="hr-l">' + list.map((x) => "<li><span>" + esc(fmtDay(x.d, { month: "short", day: "numeric" })) + "</span><span>" + esc(x.note || from[x.from]) + (x.note ? ' <small>' + from[x.from] + "</small>" : "") + "</span><b>" + hrs(x.min) + "</b>" + (x.from === "added" ? '<button data-hrdel="' + esc(x.id) + '" aria-label="Remove this time">×</button>' : "<i></i>") + "</li>").join("") + "</ul>" : '<p class="quiet">No time this month.</p>') + "</div>" : "") + "</article>";
+  }
+  function renderHours() {
+    if (!hrMonth) hrMonth = todayIso().slice(0, 7);
+    if (!hr || hr.month !== hrMonth) { if (!hrLoading) loadHours(); if (!hr) { main.innerHTML = '<p class="quiet">Loading…</p>'; return; } if (hr.month !== hrMonth) return; }
+    const eff = (c) => { const r = (hr.rows[c.id] || {})[hrBy], n = hrN(), p = hrFee(c.id) * n; return r && r.min >= 15 && p ? p / (r.min / 60) : Infinity; };
+    const list = data.clients.filter((c) => c.status === "Active" || c.status === "Paused" || hr.rows[c.id]).sort((a, b) => eff(a) - eff(b) || a.name.localeCompare(b.name));
+    let min = 0, est = 0, fees = 0; for (const c of list) { const r = (hr.rows[c.id] || {})[hrBy]; if (r) { min += r.min; est += r.est; if (hrFee(c.id)) fees += hrFee(c.id) * hrN(); } }
+    const feeMin = list.reduce((s, c) => s + (hrFee(c.id) ? ((hr.rows[c.id] || {})[hrBy] || { min: 0 }).min : 0), 0);
+    const label = hrBy === "month" ? fmtDay(hrMonth + "-01", { month: "long", year: "numeric" }) : hrMonth.slice(0, 4) + " so far", now = todayIso().slice(0, 7);
+    main.innerHTML = '<section class="cp-sec"><div class="cp-spread"><h2 class="cp-h2">' + esc(label) + '</h2><div class="cp-row"><button class="btn" data-hrgo="-1" aria-label="Month before">‹</button><button class="btn" data-hrgo="1" aria-label="Month after"' + (hrMonth >= now ? " disabled" : "") + '>›</button><div class="filters" style="margin:0"><button data-hrby="month" aria-pressed="' + (hrBy === "month") + '">Month</button><button data-hrby="year" aria-pressed="' + (hrBy === "year") + '">Year</button></div></div></div>' +
+      '<p class="hr-sum">' + (min ? "<b>" + hrs(min) + "</b> on clients" + (feeMin >= 15 ? ", which works out to <b>" + money(fees / (feeMin / 60)) + "</b> an hour" : "") + "." : "No client time yet. Run Meow\'s timer on a client\'s block and it lands here.") + ' Your posted rate is <label class="hr-rate">$<input type="number" min="1" step="1" data-hrrate value="' + hr.rate + '" aria-label="Posted hourly rate"></label> an hour.' + (est >= 15 ? " " + hrs(est) + " of this is planned length, because the timer wasn\'t running." : "") + "</p>" +
+      (hrBy === "month" && hrMonth === now && min ? '<p class="quiet">The month isn\'t over, so these rates will come down as hours add up.</p>' : "") +
+      (list.length ? list.map(hoursRow).join("") : '<p class="quiet">No clients yet.</p>') + "</section>" +
+      (hr.loose.length ? '<section class="cp-sec"><h2 class="cp-h2">Whose time was this?</h2>' + hr.loose.map((x) => '<div class="hr-loose" data-item="' + esc(x.id) + '" data-m="' + esc(x.month) + '"><span>' + esc(x.title) + "<small>" + esc(fmtDay(x.d, { month: "short", day: "numeric" })) + " · " + hrs(x.min) + '</small></span><select data-hrwho aria-label="Client for ' + esc(x.title) + '"><option value="">Pick a client</option>' + data.clients.filter((c) => c.status !== "Former").map((c) => '<option value="' + esc(c.id) + '">' + esc(c.name) + "</option>").join("") + '<option value="none">Not client work</option></select></div>').join("") + "</section>" : "");
+  }
+  async function hrDo(p) { try { await p; await loadHours(); } catch (e) { if (e.message !== "signin") alert(e.message); } }
+  main.addEventListener("click", (e) => {
+    if (tab() !== "hours" || !hr) return; const t = e.target, q = (s) => t.closest(s), id = q("[data-hc]")?.dataset.hc;
+    if (q("[data-hropen]")) { hrOpen = hrOpen === id ? null : id; renderHours(); main.querySelector('[data-hropen="' + CSS.escape(id) + '"]')?.focus(); }
+    else if (q("[data-hrgo]")) { hrMonth = shiftMonth(hrMonth, Number(q("[data-hrgo]").dataset.hrgo)); loadHours(); }
+    else if (q("[data-hrby]")) { hrBy = q("[data-hrby]").dataset.hrby; renderHours(); }
+    else if (q("[data-hrsave]")) { const v = (k) => q("[data-hc]").querySelector('[data-hrfee="' + k + '"]').value; hrDo(api("PUT", "/api/cpa/hours/fee/" + id, { monthly: v("m"), yearly: v("y") })); }
+    else if (q("[data-hrdel]")) hrDo(api("DELETE", "/api/cpa/hours/time/" + hrMonth + "/" + q("[data-hrdel]").dataset.hrdel));
+  });
+  main.addEventListener("submit", (e) => { const f = e.target.closest("[data-hradd]"); if (!f) return; e.preventDefault(); const now = todayIso(); hrDo(api("POST", "/api/cpa/hours/time", { client: f.closest("[data-hc]").dataset.hc, min: f.min.value, note: f.note.value, date: hrMonth === now.slice(0, 7) ? now : hrMonth + "-01" })); });
+  main.addEventListener("change", (e) => {
+    const w = e.target.closest("[data-hrwho]"), r = e.target.closest("[data-hrrate]");
+    if (w && w.value) { const b = w.closest("[data-item]").dataset; hrDo(api("PUT", "/api/cpa/hours/assign", { month: b.m, item: b.item, client: w.value === "none" ? null : w.value })); }
+    if (r && Number(r.value) > 0) hrDo(api("PUT", "/api/cpa/hours/rate", { rate: r.value }));
+  });
 
   // ---------- events ----------
   main.addEventListener("click", async (e) => {
