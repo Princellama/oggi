@@ -78,7 +78,7 @@ const toBlock = it => {
   const a = ["CPA", "Medicare", "Personal", "Money"].includes(it.area) ? it.area : it.place === "Kahala" ? "CPA" : it.place === "Kakaako" ? "Medicare" : "Personal", kind = kindOf(it.title, a), many = each(kind) ? clientsIn(`${it.title} ${it.sentence || ""}`) : 1, real = usual(kind) * many, r = roll ? roll.ids.indexOf(it.id) : -1;
   const said = fromChat(it) ? Number((/^(\d{1,3}) min\b/.exec(it.sentence || "") || [])[1]) || 0 : 0; // a length sent along from a chat: "30 min · ..."
   const guess = said ? clamp(Math.ceil(said / 15) * 15, 15, 180) : clamp(Math.ceil((sky.est?.[it.key || it.id] ? m : real || baseline(it, kind) || m) / 15) * 15, 15, 180);
-  return { t: it.title, a, kind, many, real, said, est: guess, spent: 0, roll: r >= 0, min: guess, p: r >= 0 ? r - 100 : it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: it.status === "Closed", chat: fromChat(it), fresh: fromChat(it) && it.firstSeen === DAY, next: it.decision === "Tomorrow" };
+  return { t: it.title, a, kind, many, real, said, lead: fromChat(it) && it.order != null && it.order < 1, est: guess, spent: 0, roll: r >= 0, min: guess, p: r >= 0 ? r - 100 : it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: it.status === "Closed", chat: fromChat(it), fresh: fromChat(it) && it.firstSeen === DAY, next: it.decision === "Tomorrow" };
 };
 async function loadLive() {
   try { sky = JSON.parse(localStorage.getItem("skyPrefs")) || {}; saved = JSON.parse(localStorage.getItem(planKey(DAY)) || localStorage.getItem("meowday-plan")); if (saved?.date !== DAY) saved = null; } catch { /* nothing kept */ }
@@ -253,10 +253,12 @@ function plan() {
   const rt = flex.find(b => b.k === "routine" && b.at === "day" && !b.done && b.start >= NOW); // nothing goes before the morning routine
   const busy = dayList().filter(b => !loose(b)), out = new Map(), from = rt ? Math.max(rt.start + rt.min, from0()) : from0();
   const go = b => loose(b) || (b.at === "pile" && !full.has(b.id));
+  // What he asked for right now, from a chat, goes first and in the order he said it.
+  for (const b of flex.filter(b => b.lead && go(b)).sort((a, b) => a.p - b.p)) for (let s = from; s + b.min <= D1; s += SNAP) if (!busy.some(o => hits(s, s + b.min, o))) { out.set(b, s); busy.push({ start: s, min: b.min }); break; }
   // Recharge blocks pick first, each as near as it can get to its time of day. Work fills in around them.
-  for (const b of flex.filter(b => (b.k || b.one) && go(b)).sort((a, b) => !!b.k - !!a.k)) for (let d = 0, ok = false; d < D1 - D0 && !ok; d += SNAP) for (const s of [Math.round(wantOf(b) / SNAP) * SNAP - d, Math.round(wantOf(b) / SNAP) * SNAP + d])
+  for (const b of flex.filter(b => (b.k || b.one) && !b.lead && go(b)).sort((a, b) => !!b.k - !!a.k)) for (let d = 0, ok = false; d < D1 - D0 && !ok; d += SNAP) for (const s of [Math.round(wantOf(b) / SNAP) * SNAP - d, Math.round(wantOf(b) / SNAP) * SNAP + d])
     if (!ok && s >= from && s + b.min <= D1 && !busy.some(o => hits(s, s + b.min, o))) { out.set(b, s); busy.push({ start: s, min: b.min }); ok = true; }
-  for (const b of flex.filter(b => !b.k && !b.one && (loose(b) || (b.at === "pile" && !full.has(b.id)))).sort((a, b) => ORDER[$("#order").value](a, b) || a.p - b.p))
+  for (const b of flex.filter(b => !b.k && !b.one && !b.lead && (loose(b) || (b.at === "pile" && !full.has(b.id)))).sort((a, b) => ORDER[$("#order").value](a, b) || a.p - b.p))
     for (let s = from; s + b.min <= D1; s += SNAP) if (!busy.some(o => hits(s, s + b.min, o))) { out.set(b, s); busy.push({ start: s, min: b.min }); break; }
   return out;
 }
