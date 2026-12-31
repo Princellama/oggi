@@ -2,7 +2,7 @@
    The pages in visionboard-pages.js are templates with {{ dotted.paths }}, <sc-for list as> and <sc-if value>,
    plus a Component class whose renderVals() returns the values. This renders them to HTML, patches the DOM
    in place (so open panels and focus stay put) and routes clicks and inputs to the handlers by number.
-   Theme, the habit tracker and the reflections are kept on the device. */
+   Theme (vbtheme.js), the habit tracker and the reflections are kept on the device. */
 "use strict";
 (function () {
   const root = document.getElementById("vb");
@@ -93,17 +93,20 @@
 
   let newComments = ""; // " (2 new)" on the Share tab
   let comp, tree, first = true;
-  const WRAP = (inner) => '<div class="vb-outer" style="min-height: 100vh; box-sizing: border-box; background-color: {{ T.bg }}; background-image: repeating-linear-gradient(0deg, transparent 0 31px, {{ T.lines }} 31px 32px); color: {{ T.ink }}; font-family: \'Josefin Sans\', system-ui, sans-serif; font-size: 17px; line-height: 1.5; padding: 24px 16px 96px"><div class="vb-inner" style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px">' + inner + "</div></div>";
+  const WRAP = (inner) => '<div class="vb-outer vb-th-{{ T.key }} {{ T.mode }}" style="min-height: 100vh; box-sizing: border-box; background-color: {{ T.bg }}; color: {{ T.ink }}; font-family: {{ T.body }}; font-size: 18px; line-height: 1.5; padding: 24px 16px 96px"><div class="vb-inner" style="max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px">' + inner + "</div></div>";
 
   function draw() {
     handlers = [];
     const vals = comp.renderVals();
     vals.newComments = newComments;
     document.documentElement.style.background = vals.T.bg;
+    const tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute("content", vals.T.bg);
     const html = render(tree, [vals]);
     const tmp = document.createElement("div"); tmp.innerHTML = html;
     if (first) { root.innerHTML = ""; while (tmp.firstChild) root.appendChild(tmp.firstChild); first = false; restoreNotes(); }
     else patch(root, tmp);
+    const art = document.getElementById("vb-lounge-art"); // the lounge drawing, drawn once and left alone by patch()
+    if (art && !art.firstChild && window.VB_LOUNGE_SVG) art.innerHTML = window.VB_LOUNGE_SVG;
     const box = document.getElementById("vb-actions");
     if (box && window.VBActions && box !== mounted) { mounted = box; window.VBActions.mount(box, { mode: "eric" }); }
   }
@@ -210,9 +213,11 @@
       if (saved && saved.s) {
         const s = Object.assign({}, saved.s);
         if (saved.weekOf !== weekOf) delete s.week;
+        if (page === "main" && !LS("vb.lounge.v1")) { delete s.view; LS("vb.lounge.v1", 1); } // open on the new lounge once
         Object.assign(comp.state, s);
       }
-      comp.state.theme = LS("vb.theme") || comp.state.theme || "paper";
+      const th = LS("vb.theme"); // themes from before the Lounge restyle open as Lounge
+      comp.state.theme = window.VB_THEMES && window.VB_THEMES[th] ? th : "lounge";
     }
     Object.assign(comp.state, patch);
     draw();

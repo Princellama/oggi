@@ -198,9 +198,9 @@ Route A plan (added 23 Nov 2026): the page opens with a filterable timeline of t
 
 ## VisionBoard (/VisionBoard)
 
-Eric's yearly vision board, added 23 Dec 2026 from the mockup he approved. Signed in only; **Vision** in the bottom nav. Four pages share a header with three themes (Paper, Night, Riviera):
+Eric's yearly vision board, added 23 Dec 2026 from the mockup he approved. Signed in only; **Vision** in the bottom nav. Four pages share a header with three themes (Lounge, Library, Midnight; colours in `public/vbtheme.js`, textures and frames in `visionboard.css`). An older saved theme opens as Lounge:
 
-- **Board** (`/VisionBoard`): the North Star and counts; **See all** (photo tiles for every goal, filter by area; a tile opens a side panel with the metric, now and target, how, the habits that build it and the check-ins) and **By category** (a map with the year in the middle and the six areas around it; tapping an area reveals its goals as cards); **Words to live by** (non-negotiables, keystone habits, mindset).
+- **Board** (`/VisionBoard`): the North Star and counts; **All goals** (framed photo tiles for every goal, filter by area; a tile opens a side panel with the metric, now and target, how, the habits that build it and the check-ins) and **The lounge**, which opens first (a night penthouse photo, `public/vb-lounge.jpg`, with a live fire, candles and traffic from `public/vblounge.js`; each area takes an object in the room by its name, glowing books open single goals, and **Play jazz** plays music made in the browser); **Words to live by** (non-negotiables, keystone habits, mindset).
 - **Timeline & check-ins** (`/VisionBoard/timeline`): each area's check-ins across the year, a slider for "where should I be by…", what's due by then, and a quarterly check-in (Q1 to Q4) with questions for a talk with Claude.
 - **Habits & routines** (`/VisionBoard/habits`): eight habit principles (Atomic Habits, The Power of Habit), the habits by time of day and weekly or monthly, each with its cue, two-minute start, principle and the goals it builds, and a weekly tracker that flags two misses in a row.
 - **2026 review** (`/VisionBoard/2026`): hit, missed and carried, deleted, unexpected wins, the 2026 board image, and reflection boxes.
