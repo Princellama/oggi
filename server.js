@@ -246,7 +246,7 @@ app.patch("/api/item/:id", requireAuth, wrap(async (req, res) => {
   for (const k of ["novaStart", "novaCooled"]) if (k in fields && fields[k] !== null && (typeof fields[k] !== "string" || isNaN(Date.parse(fields[k])))) return res.status(400).json({ error: k });
   const item = await store.updateItem(req.params.id, fields);
   // A done item that matches a vision board goal goes in the Actions log (hidden from mentors until Eric shows it).
-  if (fields.status === "Closed" || (fields.status === "Open" && "status" in req.body)) vacts.fromOggi(item, fields.status === "Closed").catch((e) => console.error("vb action", e.message));
+  if (fields.status === "Closed" || (fields.status === "Open" && "status" in req.body) || "invoice" in fields || "amount" in fields) vacts.fromOggi(item, item.status === "Closed").catch((e) => console.error("vb action", e.message));
 
   // Change log line, written in Eric's own terms so it can ride into a Claude prompt.
   const dayId = req.body.dayId;

@@ -101,24 +101,39 @@ function matchGoals(title, d) {
 // It goes to the income goal once the board has one; an enrollment goes to the Medicare clients goal. Bills Eric
 // pays are not income.
 const INCOME = /\binvoices?\b|commission|retainer|payment received|got paid|deposit received|\bproject\b|new client|proposal (signed|accepted)|\benroll/i;
+const PAYS = /\bpay\b(?!ment)|\bbill from\b/i; // Eric owes it
 function incomeGoals(title, d) {
-  if (!INCOME.test(title || "") || /\bpay\b(?!ment)|\bbill from\b/i.test(title)) return null;
+  if (!INCOME.test(title || "") || PAYS.test(title)) return null;
   const goals = d["main.GOALS"] || [], by = (re) => goals.filter((g) => re.test(`${g.title} ${g.metric || ""}`)).slice(0, 1).map((g) => g.id);
   const en = /\benroll/i.test(title) ? by(/medicare client/i) : [];
   return en.length ? en : by(/\bincome\b|\brevenue\b|\bearn/i);
 }
+// Billed is what counts, not paid: an invoice marked Sent (or Paid) counts from that moment, and anything else when
+// it is finished. The amount goes in `inc`, which progress() adds up for the income goal.
+const isIncomeGoal = (g) => /\bincome\b|\brevenue\b|\bearn/i.test(`${g.title} ${g.metric || ""}`);
+const RECEIVED = /payment received|got paid|deposit received/i; // already counted when it was billed
+const billed = (item) => item.invoice === "Sent" || item.invoice === "Paid";
 const fromOggi = (item, closed) => queued(async () => {
+  closed = closed || billed(item);
   const id = `o-${String(item.id).replace(/-/g, "")}`;
   const st = await load(true);
   const hit = find(st, id);
   if (!closed) { if (hit) { hit.m.list.splice(hit.i, 1); await saveMonth(st, hit.month); } return; }
-  if (hit) return;
-  const d = await vb.getData(), money = incomeGoals(item.title, d);
+  const amount = Number(item.amount) > 0 ? Math.round(Number(item.amount) * 100) / 100 : 0;
+  if (hit) { // the amount was filled in or corrected after it was logged
+    if (hit.a.src !== "income" || RECEIVED.test(item.title || "") || (hit.a.inc || 0) === amount) return;
+    hit.a.did = String(item.title).slice(0, 180) + (amount ? ` · $${amount.toLocaleString("en-US")}` : "");
+    if (amount) hit.a.inc = amount; else delete hit.a.inc;
+    await saveMonth(st, hit.month); return;
+  }
+  const d = await vb.getData(); let money = incomeGoals(item.title, d) || (item.invoice === "Sent" && !PAYS.test(item.title || "") ? [] : null);
+  const total = (d["main.GOALS"] || []).find(isIncomeGoal);
+  if (money && total && amount && !money.includes(total.id)) money = money.concat(total.id); // an enrollment with a commission counts for both
   let goals = matchGoals(item.title, d);
   if (!goals.length && !money) return;
   if (money) goals = Array.from(new Set(goals.concat(money)));
-  const amt = money && Number(item.amount) > 0 ? ` · $${Number(item.amount).toLocaleString("en-US")}` : "";
-  await saveMonth(st, put(st, { id, at: new Date().toISOString(), src: money ? "income" : "oggi", did: String(item.title).slice(0, 180) + amt, goals, mentor: false, reactions: {}, comments: [] }));
+  const amt = money && amount ? ` · $${amount.toLocaleString("en-US")}` : "";
+  await saveMonth(st, put(st, { id, at: new Date().toISOString(), src: money ? "income" : "oggi", did: String(item.title).slice(0, 180) + amt, goals, ...(money && amount && !RECEIVED.test(item.title || "") ? { inc: amount } : {}), mentor: false, reactions: {}, comments: [] }));
 });
 
 // ---------- changing ----------
@@ -217,8 +232,14 @@ const daysTo = (from, to) => Math.round((Date.parse(to) - Date.parse(from)) / 86
 
 async function progress() {
   const d = await vb.getData(); const st = await load();
-  const dots = {};
-  for (const a of entries(st, d).sort((p, q) => p.at.localeCompare(q.at))) if (typeof a.n === "number" && isFinite(a.n)) for (const g of a.goals) if (g !== "all") (dots[g] = dots[g] || []).push({ d: day(a.at), v: a.n });
+  const dots = {}, sum = {}, num = (v) => typeof v === "number" && isFinite(v);
+  // The income goal is a running total for its year: each billed amount (inc) adds to it, and a total Eric gives (n) resets it.
+  const year = {}; for (const g of d["main.GOALS"] || []) if (isIncomeGoal(g)) year[g.id] = ((g.checks || [])[0] || {}).d ? g.checks[0].d.slice(0, 4) : "2027";
+  for (const a of entries(st, d).sort((p, q) => p.at.localeCompare(q.at))) for (const g of a.goals) {
+    if (g === "all") continue; let v = num(a.n) ? a.n : null; const on = day(a.at);
+    if (year[g]) { if (on.slice(0, 4) !== year[g]) continue; if (v != null) sum[g] = v; else if (num(a.inc)) v = sum[g] = Math.round(((sum[g] || 0) + a.inc) * 100) / 100; }
+    if (v != null) (dots[g] = dots[g] || []).push({ d: on, v });
+  }
   guide(d).catch((e) => console.error("vb guide", e.message));
   return { dots, checkins: st.checkins, habitDays: habitDays(st) };
 }
@@ -257,7 +278,7 @@ async function due(today) {
     checks.push(c.d);
     const n = daysTo(today, c.d); if (n > 7 || n < -7) continue;
     const from = addDays(c.d, -7);
-    if (log.some((a) => a.src !== "habit" && a.goals.includes(g.id) && day(a.at) >= from)) continue;
+    if (log.some((a) => a.src !== "habit" && a.src !== "income" && a.goals.includes(g.id) && day(a.at) >= from)) continue;
     (by[c.d] = by[c.d] || []).push({ goal: g.title, t: c.t });
   }
   const quarters = [];
@@ -277,6 +298,7 @@ const HOW = [
   "To log an action, add an entry to the list of the code block whose month matches (UTC); if there is none, add a new JSON code block {\"actions\":1,\"month\":\"YYYY-MM\",\"list\":[]}.",
   "Entry: {\"id\":\"<16 random hex>\",\"at\":\"<UTC time, ending in Z>\",\"src\":\"win\",\"did\":\"12 pull-ups in one set\",\"goals\":[\"<goal id from below>\"],\"n\":12,\"mentor\":true,\"reactions\":{},\"comments\":[]}.",
   "n is the goal's own measure as a plain number (300K is 300000). It puts a dot on the climb chart, so leave n out when the number measures something else. Set mentor to false when the entry names a client.",
+  "The income goal counts what is billed, not what is paid. Use \"inc\":750 instead of n for one amount billed (it adds to the year's total); use n only when Eric gives his whole total for the year so far. Invoices marked Sent in Oggi are added by Oggi, so never log those again.",
   "Quarterly check-in: ask Eric the five questions one at a time, then add a JSON code block {\"checkin\":1,\"quarter\":\"2027-Q1\",\"at\":\"<UTC time>\",\"answers\":{\"moved\":\"\",\"metric\":\"\",\"missed\":\"\",\"habits\":\"\",\"change\":\"\"}}.",
   "Questions: moved = Which goal moved the most this quarter, and what made it move? metric = Where does each metric stand against its check-in? missed = Which check-in did you miss, and what got in the way? habits = Which habits held, and which non-negotiable slipped? change = What will you change for next quarter?",
   "Keep every block valid JSON and leave all other entries as they are.",
