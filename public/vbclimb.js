@@ -114,7 +114,7 @@
         plot,
         H("p", { class: "vbc-motto" }, "Just become 1% better. Do something, and repetition will get you there."),
         H("div", { class: "vbc-cols" },
-          H("div", {}, H("h3", {}, "Checkpoints"), H("ol", { class: "vbc-stops" }, rows), !(g.checks || []).length && H("p", { class: "vbc-note" }, "No check-ins yet. Add some with Edit board and they'll show on the line.")),
+          H("div", {}, H("h3", {}, "Checkpoints"), H("ol", { class: "vbc-stops" }, rows), !(g.checks || []).length && H("p", { class: "vbc-note" }, "No check-ins yet. Add some with Edit on the board and they'll show on the line.")),
           (g.how || []).length > 0 && H("div", {}, H("h3", {}, "The reps"), H("ul", { class: "vbc-how" }, g.how.map((s) => H("li", {}, s)))))));
     for (const k of ["bg", "card", "ink", "muted", "line", "accent", "accent2", "tint", "display", "body"]) dlg.style.setProperty("--c-" + k, T[k]);
     dlg.style.setProperty("--c-on", T.onAccent);
