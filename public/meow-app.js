@@ -1,6 +1,7 @@
 // Meow (/meow): a day calendar from the SKY list. Meow the cat robot stacks the open items around the
 // calendar, guides a two-minute start, lands you on a block, runs the timer and winds the day down.
 // Checking a block off closes the item in Oggi. The day plan itself is kept on the device.
+// /meow?day=YYYY-MM-DD (a later date) plans that day ahead; the plan is waiting when the day comes.
 (async () => {
 "use strict";
 const $ = s => document.querySelector(s), stage = $("#stage"), cal = $("#cal"), ghost = $("#ghost"), card = $("#card"), say$ = $("#say");
@@ -8,10 +9,15 @@ const TINT = { CPA: "#E8997A", Medicare: "#8CC9A2", Personal: "#E4C06D", Money: 
 const INK = "#14161a", CREAM = "#eceae4", SHADE = "#c4c0b4", LIME = "#c6f24e";
 const D0 = 6 * 60, D1 = 22 * 60, SNAP = 15, TOP = 8;
 // In Oggi (data-live on the page) the blocks are the real list and the clock is the real clock. Otherwise this is the mock.
-const LIVE = "live" in document.documentElement.dataset, today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
-const mins = d => d.getHours() * 60 + d.getMinutes(), nowMin = () => (LIVE ? mins(new Date()) : 8 * 60 + 40); let NOW = nowMin();
-const DAY = LIVE ? today() : "2026-12-28", dayText = new Date(DAY + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
-const from0 = () => Math.max(D0, Math.ceil(NOW / SNAP) * SNAP), esc = x => String(x ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), low = x => x.charAt(0).toLowerCase() + x.slice(1);
+const LIVE = "live" in document.documentElement.dataset, ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, today = () => (LIVE ? ymd(new Date()) : "2026-12-28");
+const addDay = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return ymd(d); }, ASK = new URLSearchParams(location.search).get("day");
+// A later day is planned ahead: no clock, no "now" line, the stack starts at START. When the day comes it's an ordinary day.
+const DAY = /^\d{4}-\d{2}-\d{2}$/.test(ASK || "") && ASK > today() ? ASK : today(), AHEAD = DAY > today(), START = 8 * 60;
+const mins = d => d.getHours() * 60 + d.getMinutes(), nowMin = () => (AHEAD ? 0 : LIVE ? mins(new Date()) : 8 * 60 + 40); let NOW = nowMin();
+const dayText = new Date(DAY + "T12:00:00").toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }), tmrText = new Date(addDay(today(), 1) + "T12:00:00").toLocaleDateString("en-US", { weekday: "long" });
+const dayHref = d => { const q = new URLSearchParams(location.search); if (d) q.set("day", d); else q.delete("day"); const s = q.toString(); return location.pathname + (s ? "?" + s : ""); };
+const planKey = d => `meowday-plan:${d}`, LOOK = () => (AHEAD ? START : NOW), WHEN = AHEAD ? (DAY === addDay(today(), 1) ? "tomorrow" : `on ${dayText}`) : "today"; // where the calendar opens and Meow starts stacking
+const from0 = () => Math.max(D0, Math.ceil(LOOK() / SNAP) * SNAP), esc = x => String(x ?? "").replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`), low = x => x.charAt(0).toLowerCase() + x.slice(1);
 const api = async (path, opt) => { const res = await fetch(path, opt && { method: opt.method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ d: DAY, ...opt.body }) }); if (res.status === 401) { location.href = "/"; throw new Error("signin"); } const j = await res.json().catch(() => ({})); if (!res.ok) throw new Error(j.error || "failed"); return j; };
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -27,18 +33,23 @@ const RECHARGE = [ // k what it is, want the time of day Meow aims for
 // The same rough minutes Oggi's SKY uses, rounded up to a quarter hour.
 const EST = [[/\bis done\b|waiting on|may not be e-?filed|e-?file status/i, 20], [/\breturns?\b|1040|file (his|her|their)? ?taxes|needs to file/i, 120], [/season|board|outreach|\baep\b/i, 90], [/crash|deploy|\bbug\b|\boggi\b|\bmilo\b/i, 60], [/\bplan\b|compar|doctors|network|coverage/i, 45], [/refund|adjust|notice|\bname\b/i, 30], [/\bcall\b|reply|email|\btext\b|\bask\b|follow up|nudge/i, 15], [/password|renew|w-?9|\bsign|card|\bpay|autopay|balance|declined/i, 15]];
 let brief = null, trouble = "", saved = null, sky = {};
+const ahead = () => !!(saved?.made && saved.made < DAY); // the saved plan was stacked on an earlier day
 // Rows sent from a Claude chat carry a Key that starts with "chat-". They keep their CPA/Medicare/... area.
 const fromChat = it => /^chat-/.test(it.key || "");
 const keepIt = (it, items) => {
   const wait = it.waitingOn && (Date.parse(DAY) - Date.parse(String(it.waitingSince || DAY).slice(0, 10))) / 864e5 < 3, child = it.orbits && items.some(q => q.key === it.orbits && !q.orbits);
-  if (it.list !== "Needs attention" || child || wait) return false; const was = saved?.blocks?.[it.id], done = it.status === "Closed"; if (done && !was) return false; return done || !(it.decision || it.delegatedTo);
+  if (it.list !== "Needs attention" || child || wait) return false; const was = saved?.blocks?.[it.id], done = it.status === "Closed"; if (done && !was) return false; if (done) return true;
+  if (it.decision === "Tomorrow") return AHEAD || !!(was && ahead()); // moved to tomorrow: on tomorrow's plan, and still on it the morning it comes
+  return !(it.decision || it.delegatedTo);
 };
 const toBlock = it => {
   const g = EST.find(([q]) => q.test(it.title || "")) || EST.find(([q]) => q.test(it.sentence || "")), m = Number(sky.est?.[it.key || it.id]) || (g ? g[1] : 30);
-  return { t: it.title, a: ["CPA", "Medicare", "Personal", "Money"].includes(it.area) ? it.area : it.place === "Kahala" ? "CPA" : it.place === "Kakaako" ? "Medicare" : "Personal", min: clamp(Math.ceil(m / 15) * 15, 15, 180), p: it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: it.status === "Closed", chat: fromChat(it), fresh: fromChat(it) && it.firstSeen === DAY };
+  return { t: it.title, a: ["CPA", "Medicare", "Personal", "Money"].includes(it.area) ? it.area : it.place === "Kahala" ? "CPA" : it.place === "Kakaako" ? "Medicare" : "Personal", min: clamp(Math.ceil(m / 15) * 15, 15, 180), p: it.order ?? 99, d: Number(sky.diff?.[it.key || it.id]) || Math.min(3, (m >= 90 ? 3 : m >= 30 ? 2 : 1) + (it.carries >= 7 ? 1 : 0)), s: it.sentence || "", carries: it.carries || 0, link: /^https:\/\//.test(it.link || "") ? it.link : "", src: it.id, closed: it.status === "Closed", chat: fromChat(it), fresh: fromChat(it) && it.firstSeen === DAY, next: it.decision === "Tomorrow" };
 };
 async function loadLive() {
-  try { sky = JSON.parse(localStorage.getItem("skyPrefs")) || {}; saved = JSON.parse(localStorage.getItem("meowday-plan")); if (saved?.date !== DAY) saved = null; } catch { /* nothing kept */ }
+  try { sky = JSON.parse(localStorage.getItem("skyPrefs")) || {}; saved = JSON.parse(localStorage.getItem(planKey(DAY)) || localStorage.getItem("meowday-plan")); if (saved?.date !== DAY) saved = null; } catch { /* nothing kept */ }
+  try { const old = JSON.parse(localStorage.getItem("meowday-plan")); if (old?.date && !localStorage.getItem(planKey(old.date))) localStorage.setItem(planKey(old.date), JSON.stringify(old)); } catch { /* nothing to move */ }
+  try { for (let i = localStorage.length; i--;) { const k = localStorage.key(i); if (/^meowday-plan:\d{4}-\d{2}-\d{2}$/.test(k) && k.slice(13) < addDay(today(), -7)) localStorage.removeItem(k); } } catch { /* nothing to tidy */ }
   try { brief = await api(`/api/brief?d=${DAY}`); } catch (e) { trouble = "Couldn't reach Oggi just now. Reload to try again."; }
   const items = brief?.items || [], out = [];
   for (const it of items) if (keepIt(it, items)) out.push(toBlock(it));
@@ -69,6 +80,8 @@ const flex = T.filter(b => !b.fix), stars = [];
 flex.filter(b => !b.k && on.has(b.a)).sort((a, b) => a.p - b.p).slice(0, TOP).forEach(b => (b.at = "pile"));
 // What you sent from chat today goes straight on the pile, however far down the list it sits.
 flex.filter(b => b.fresh && !b.closed).forEach(b => (b.at = "pile"));
+// Planning ahead, what you moved to tomorrow is the first thing on its pile.
+if (AHEAD) flex.filter(b => b.next && !b.closed).forEach(b => (b.at = "pile"));
 const wantOf = b => (b.k === "intend" ? from0() : b.want > NOW ? b.want : NOW + ({ breathe: 90, stretch: 180, reflect: 240 }[b.k] || 0));
 let V = D0, VT = D0, span = 540, F = null, breathing = false, landed = false, waved = new Set();
 let ac, R = {}, sc = 1, G = 600, job = null, fx = [], bits = [], shake = 0, trick = null, trickN = 0, later = null, running = false, wait = 1.1, t = 0, drag = null, ptr = null, sound = false, focus = null, sel = null, past = [], hearts = [], sayT = 0, full = new Set();
@@ -125,7 +138,7 @@ function measure() {
   dust = Array.from({ length: phone ? 70 : 170 }, () => [Math.random() * W, Math.random() * H * .8, rnd(.4, 1.3), Math.random() * 6]);
 }
 let dust = [];
-const nowLine = () => { const n = cal.querySelector(".now"); n.style.top = (NOW - D0) * R.k + "px"; n.hidden = NOW < D0 || NOW > D1; $(".when").textContent = `${dayText} · ${clock(NOW)} ${NOW < 720 ? "AM" : "PM"}`; };
+const nowLine = () => { const n = cal.querySelector(".now"); n.style.top = (NOW - D0) * R.k + "px"; n.hidden = NOW < D0 || NOW > D1; $(".when").textContent = AHEAD ? `Planning ahead · ${dayText}` : `${dayText} · ${clock(NOW)} ${NOW < 720 ? "AM" : "PM"}`; };
 const look = (a, b) => { if (a < VT + 10) VT = clamp(a - 30, D0, D1 - span); else if (b > VT + span - 10) VT = clamp(b - span + 30, D0, D1 - span); return Math.abs(VT - V) < 4; }; // bring a stretch of the day into view
 function rollView(dt) { if (V === VT) return; let d = (VT - V) * Math.min(1, 9 * dt); if (Math.abs(VT - V) < .3) d = VT - V; V += d; for (const b of T) if (b.at === "day") { b.ty -= d * R.k; if (!(drag?.b === b && drag.on)) b.y -= d * R.k; } }
 const ORDER = { pri: (a, b) => a.p - b.p, easy: (a, b) => a.d - b.d || a.min - b.min, frog: (a, b) => b.d - a.d || b.min - a.min, short: (a, b) => a.min - b.min };
@@ -151,8 +164,9 @@ function layout() {
   $("#mini").innerHTML = dayList().map(b => `<i style="top:${(b.start - D0) / (D1 - D0) * 100}%;height:${b.min / (D1 - D0) * 100}%;background:${b.done ? "#77736a" : TINT[b.a]}"></i>`).join("") + "<u></u>";
   persist(); showTip();
 }
-const coarse = matchMedia("(pointer:coarse)").matches, tip = trouble || (LIVE ? (brief?.day && brief.day.date !== DAY ? "This is the list from your last brief. " : "") : "Sample tasks. ") + (coarse ? "Hold a block to move it, tap for more." : "Drag a block to move it, or click it for more.");
+const coarse = matchMedia("(pointer:coarse)").matches, tip = trouble || (AHEAD ? `Planning ${dayText} from your list as it stands. ` : LIVE ? (brief?.day && brief.day.date !== DAY ? "This is the list from your last brief. " : "") : "Sample tasks. ") + (coarse ? "Hold a block to move it, tap for more." : "Drag a block to move it, or click it for more.");
 $(".sample").textContent = tip;
+{ const a = $("#dToday"), z = $("#dTmr"); if (a && z) { a.href = dayHref(null); z.href = dayHref(addDay(today(), 1)); z.title = `Plan ${tmrText}`; if (!AHEAD) a.setAttribute("aria-current", "page"); else if (DAY === addDay(today(), 1)) z.setAttribute("aria-current", "page"); } }
 const rain = L => { L.forEach(b => { b.at = "pile"; full.delete(b.id); }); layout(); L.forEach((b, i) => Object.assign(b, { x: b.tx, y: -60 - i * 70, w: b.tw, h: b.th, vx: 0, vy: 0 })); }; // new blocks fall onto the pile
 const shelved = () => flex.filter(b => b.at === "shelf" && !b.k && !b.done && on.has(b.a)).sort((a, b) => a.p - b.p);
 const hits = (s, e, o) => s < o.start + o.min && o.start < e;
@@ -231,7 +245,7 @@ function think(dt) {
   if (!running || drag || (wait -= dt) > 0) return;
   const m = nextMove();
   if (m) { job = carry(...m); M.stuck = 0; return; }
-  running = false; VT = clamp(NOW - 45, D0, D1 - span); const left = queue(); left.forEach(b => full.add(b.id)); feel("happy", 2.5); layout();
+  running = false; VT = clamp(LOOK() - 45, D0, D1 - span); const left = queue(); left.forEach(b => full.add(b.id)); feel("happy", 2.5); layout();
   say(left.length ? `That's a full day. ${left.length} ${left.length > 1 ? "blocks have" : "block has"} to wait.` : pick(["There. That's your day.", "All stacked. Look at that."]), 5);
 }
 const TRICKS = [["dance", 5.5, "Time's up! Dance break."], ["fish", 4.6, "Time's up! Snack for me."], ["rocket", 5, "Time's up! Be right back."], ["juggle", 6, "Time's up! Watch this."], ["stretch", 6, "Time's up! Stretch with me."]];
@@ -562,7 +576,7 @@ function next(rang) {
   else { setT("work", P.work); if (rang) doTrick("Break's over. Press Start when you're ready."); }
 }
 setInterval(() => { if (tm.run && Date.now() >= tm.end) { tone("chime", true); next(true); if (reduce && later) { const b = later; later = null; checkIn(b); } } showT(); }, 250);
-setInterval(() => { const n = nowMin(); if (n !== NOW) { NOW = n; nowLine(); showTip(); } if (LIVE && today() !== DAY && !tm.run && !F) location.reload(); }, 15000);
+setInterval(() => { const n = nowMin(); if (n !== NOW) { NOW = n; nowLine(); showTip(); } if (LIVE && (AHEAD ? today() >= DAY : today() !== DAY) && !tm.run && !F) location.reload(); }, 15000);
 $("#tgo").onclick = () => { try { (ac ||= new (window.AudioContext || window.webkitAudioContext)()).resume(); } catch { /* no sound here */ } if (tm.run) pauseT(); else { startT(); if (tm.mode === "work" && !focus) say("Clock's running. I'll tell you when."); } showT(); };
 $("#tskip").onclick = () => { if (focus || !rest) { endFocus(); setT("work", P.work); say("Timer stopped."); layout(); } else next(false); showT(); };
 $("#tkind").value = P.kind; $("#tkind").onchange = e => { P.kind = e.target.value; [P.work, rest] = P.kind.split("/").map(Number); keep(); endFocus(); tm.round = 0; setT("work", P.work); showT(); };
@@ -650,15 +664,15 @@ function dayFlow() {
   if (!left().length) { say("Nothing on the pile. Add some blocks first."); return; }
   flow([
     breath("Land first", "Three slow breaths. Feet on the floor, shoulders down. Nothing to do yet.", "I'm here"),
-    () => ({ h: "How's your energy?", p: "I'll stack the day to match it.", body: opts(["Low", "Steady", "High"], S.energy, "energy"), pick: (k, v) => { S.energy = v; S.one = null; $("#gwhy").textContent = W[v]; }, mount: g => { g.querySelector(".opts").insertAdjacentHTML("afterend", `<p class="say" id="gwhy">${W[S.energy]}</p>`); },
+    () => ({ h: AHEAD ? `How will your energy be ${WHEN}?` : "How's your energy?", p: "I'll stack the day to match it.", body: opts(["Low", "Steady", "High"], S.energy, "energy"), pick: (k, v) => { S.energy = v; S.one = null; $("#gwhy").textContent = W[v]; }, mount: g => { g.querySelector(".opts").insertAdjacentHTML("afterend", `<p class="say" id="gwhy">${W[S.energy]}</p>`); },
       save: () => { P.energy = S.energy; keep(); $("#order").value = { Low: "easy", Steady: "pri", High: "frog" }[S.energy]; on.add("Recharge"); rain(flex.filter(b => b.k && b.k !== "intend" && b.at === "shelf" && !b.done)); } }),
-    () => { const L = best(); if (!L.includes(S.one)) S.one = L[0]; return { h: "If only one thing gets done today", p: "I'd pick the first one. You know better than I do.", say: "What would make today a good day?", body: `<div class="pick">${L.map((b, i) => `<button type="button" data-i="${i}" aria-pressed="${b === S.one}"><i style="background:${TINT[b.a]}"></i><span>${esc(b.t)}</span><small>${esc(why(b))}</small></button>`).join("")}</div>`,
+    () => { const L = best(); if (!L.includes(S.one)) S.one = L[0]; return { h: `If only one thing gets done ${WHEN}`, p: "I'd pick the first one. You know better than I do.", say: `What would make ${WHEN === "today" || WHEN === "tomorrow" ? WHEN : "that day"} a good day?`, body: `<div class="pick">${L.map((b, i) => `<button type="button" data-i="${i}" aria-pressed="${b === S.one}"><i style="background:${TINT[b.a]}"></i><span>${esc(b.t)}</span><small>${esc(why(b))}</small></button>`).join("")}</div>`,
       mount: g => g.querySelectorAll("[data-i]").forEach(x => (x.onclick = () => { S.one = L[x.dataset.i]; g.querySelectorAll("[data-i]").forEach(y => y.setAttribute("aria-pressed", y === x)); })), save: () => { for (const b of flex) b.one = false; } }; },
     ...whenThen(() => S.one, slot),
     () => ({ h: "Here's your day", p: "Say it once in your head, then I'll stack around it.", say: "Good plan. Let's go.", body: `<p class="say"><b>${esc(S.one.t)}</b><br>${esc(planLine(S.one) || "First things first.")}</p><p>${{ Low: "Easy wins first, with room to breathe.", Steady: "Your list in order, with breathers in between.", High: "The hard ones first, while you've got it." }[S.energy]}</p>`, next: "Stack my day" })
   ], () => {
     slot(); landed = true; for (const b of flex) if (b.k === "intend" && b.at !== "day") { b.at = "done"; b.done = true; }
-    const line = `The one: ${S.one.t}. ${planLine(S.one)}`.trim(); P.notes.intend = line; P.landed = DAY; keep();
+    const line = `The one: ${S.one.t}. ${planLine(S.one)}`.trim(); P.notes.intend = line; P.landed = DAY; keep(); intent = line;
     if (LIVE && brief?.day?.date === DAY) { const old = brief.day.intentions || ""; const text = old ? `${old}\n${line}` : line; api(`/api/day/${brief.day.id}`, { method: "PATCH", body: { intentions: text } }).then(() => (brief.day.intentions = text)).catch(() => say("Your plan's here, but Oggi didn't save the intention.", 6)); }
     go(false);
   });
@@ -712,7 +726,7 @@ function windDown() {
       })().catch(() => say("Oggi didn't save all of that. Check your list in Today.", 7)); }
   });
 }
-const menu = () => flow([() => { const cur = dayList().find(b => !b.fix && !b.done && !b.k && b.start + b.min > NOW) || queue().find(b => !b.k), L = [["Land the day", "Two minutes: breathe, check your energy, pick the one thing, make a when-then plan.", dayFlow], ...(cur ? [["Land on a block", `One minute to settle in, then the timer starts. Next: ${cur.t}.`, () => land(cur)]] : []), ["Wind down", "See your stars, decide what can wait, set up tomorrow.", windDown]];
+const menu = () => flow([() => { const cur = dayList().find(b => !b.fix && !b.done && !b.k && b.start + b.min > NOW) || queue().find(b => !b.k), L = AHEAD ? [["Plan the day", `Breathe, guess your energy, pick the one thing for ${dayText}, make a when-then plan.`, dayFlow]] : [["Land the day", "Two minutes: breathe, check your energy, pick the one thing, make a when-then plan.", dayFlow], ...(cur ? [["Land on a block", `One minute to settle in, then the timer starts. Next: ${cur.t}.`, () => land(cur)]] : []), ["Wind down", "See your stars, decide what can wait, set up tomorrow.", windDown]];
   return { h: "What do you need right now?", say: "I'm here.", next: null, body: `<div class="pick">${L.map((x, i) => `<button type="button" data-i="${i}"><i style="background:${["#E4C06D", "#E8997A", "#BDAAE6"][x[0] === "Wind down" ? 2 : i]}"></i><span>${x[0]}</span><small>${esc(x[1])}</small></button>`).join("")}</div>`, mount: g => g.querySelectorAll("[data-i]").forEach(x => (x.onclick = () => { const f = L[x.dataset.i][2]; quit(); f(); })) }; }]);
 $("#menu").onclick = menu;
 
@@ -721,15 +735,17 @@ function advise() {
   const day = dayList().filter(b => !b.fix && !b.done), work = day.filter(b => !b.k), L = [], add = (k, p, go, fn) => { if (!waved.has(k)) L.push({ k, p, go, fn }); };
   if (focus) return { k: "focus", p: focus.k ? "Stay with it. I'll tell you when." : focus.plan?.snag ? `If ${focus.plan.snag}, ${focus.plan.then}.` : focus.plan?.step ? `Start here: ${focus.plan.step}.` : "One thing. Everything else can wait." };
   if (running) return { k: "run", p: "Stacking. Drag anything you'd rather have somewhere else." };
-  const evening = NOW >= 17 * 60 + 30 || (!left().length && T.some(b => b.done && !b.k));
+  const evening = !AHEAD && (NOW >= 17 * 60 + 30 || (!left().length && T.some(b => b.done && !b.k)));
   if (evening && P.closed !== DAY) add("wind", left().length ? "It's a good time to close the day. What's left can move to tomorrow." : "Everything's done. Let's close the day properly.", "Wind down", windDown);
-  if (!landed && !evening && left().length) add("land", "Before the first task, take two minutes to land. Breathe, pick the one thing, and I'll stack the rest around it.", "Land the day", dayFlow);
+  if (!AHEAD && (P.closed === DAY || NOW >= 19 * 60)) add("tmr", P.closed === DAY ? `Today's closed. Want to stack ${tmrText} while it's fresh?` : `Want to stack ${tmrText} tonight? It'll be waiting in the morning.`, "Plan tomorrow", () => (location.href = dayHref(addDay(today(), 1))));
+  if (!landed && !evening && left().length) add("land", AHEAD ? `Pick the one thing for ${dayText} and a first step now. I'll stack the rest around it.` : "Before the first task, take two minutes to land. Breathe, pick the one thing, and I'll stack the rest around it.", AHEAD ? "Plan the day" : "Land the day", dayFlow);
   const missed = work.filter(b => b.start + b.min <= NOW); if (missed.length) add("missed" + missed.length, missed.length > 1 ? `${missed.length} blocks slipped past. No harm done. Want me to find them new spots?` : `“${missed[0].t}” slipped past. Want me to find it a new spot?`, "Move them", () => { save(); missed.forEach(b => { b.hand = b.lock = false; }); go(false); });
   const cur = day.find(b => b.start <= NOW + 5 && b.start + b.min > NOW); if (cur) add("cur" + cur.id, `It's time for “${cur.t}”.${cur.plan?.step ? ` First: ${cur.plan.step}.` : ""}`, cur.k ? "Start with Meow" : "Land on it", () => (cur.k === "intend" || cur.k === "reflect" ? open(cur) : cur.k ? begin(cur) : land(cur)));
-  const over = queue().filter(b => full.has(b.id) && !b.k); if (over.length) add("over" + over.length, `${over.length > 1 ? `${over.length} blocks don't` : `“${over[0].t}” doesn't`} fit today, and that's useful to know now. Put ${over.length > 1 ? "them" : "it"} away so ${over.length > 1 ? "they stop" : "it stops"} nagging?`, "Put away", () => { save(); over.forEach(b => (b.at = "shelf")); say("Out of sight. They're still on your list."); layout(); });
+  const over = queue().filter(b => full.has(b.id) && !b.k); if (over.length) add("over" + over.length, `${over.length > 1 ? `${over.length} blocks don't` : `“${over[0].t}” doesn't`} fit ${WHEN}, and that's useful to know now. Put ${over.length > 1 ? "them" : "it"} away so ${over.length > 1 ? "they stop" : "it stops"} nagging?`, "Put away", () => { save(); over.forEach(b => (b.at = "shelf")); say("Out of sight. They're still on your list."); layout(); });
   const old = left().find(b => b.carries >= 10 && b.min > 15); if (old) add("old" + old.id, `“${old.t}” has been carried ${old.carries} days. A 15-minute start might be all it needs.`, "Make it 15 minutes", () => { save(); old.min = 15; (old.plan ||= {}).step = firsts(old)[0]; say(`Just this: ${old.plan.step}.`, 5); old.at === "day" || dayList().some(b => !b.fix) ? go(false) : layout(); });
   if (work.reduce((n, b) => n + b.min, 0) >= 180 && !flex.some(b => b.k && b.k !== "intend" && (b.at === "day" || b.done))) add("rest", "That's a lot of work with no breather in it. Let me save you a few.", "Add recharge", () => { on.has("Recharge") && on.delete("Recharge"); $('[data-a="Recharge"]').click(); });
   const nx = work.find(b => b.start > NOW && !b.plan?.cue); if (nx) add("plan" + nx.id, `Next is “${nx.t}” at ${clock(nx.start)}. Decide the first step now?`, "When-then plan", () => flow(whenThen(() => nx, () => nx.start), () => { say(planLine(nx) || "Got it.", 7); layout(); }));
+  if (AHEAD) return L[0] || { k: "ok", p: day.length ? `${dayText} is stacked. It'll be here when the day comes.` : "Pick some blocks and I'll stack them." };
   return L[0] || { k: "ok", p: day.length ? `You're set. Next up at ${clock((day.find(b => b.start > NOW) || day[0]).start)}.` : "Pick some blocks and I'll stack them." };
 }
 let tipKey = "";
@@ -737,16 +753,21 @@ function showTip() {
   const a = advise(), key = a.k + a.p; if (key === tipKey) return; tipKey = key; const el = $("#tip"); el.innerHTML = `<b>Meow suggests</b><p>${esc(a.p)}</p>${a.go ? `<div class="r"><button class="b go">${esc(a.go)}</button><button class="b">Not now</button></div>` : ""}`;
   const [y, n] = el.querySelectorAll("button"); if (y) { y.onclick = () => { if (!["land", "wind"].includes(a.k)) waved.add(a.k); a.fn(); showTip(); }; n.onclick = () => { waved.add(a.k); showTip(); }; }
 }
-// The plan for today is kept on this device, so a reload brings the calendar back as it was.
+// Each day's plan is kept on this device under its own date, so a reload brings the calendar back as it was,
+// and a day stacked ahead of time is there when it comes.
 let keepT = 0; const idOf = b => b.src || b.k || b.key || b.t;
 function persist() {
-  if (!LIVE) return; clearTimeout(keepT); keepT = setTimeout(() => { try { localStorage.setItem("meowday-plan", JSON.stringify({ date: DAY, chat: 1, landed, on: [...on], order: $("#order").value, blocks: Object.fromEntries(T.map(b => [idOf(b), [b.at === "held" ? b.from : b.at, b.start, b.min, b.lock, b.hand, b.done, b.plan, b.one, b.want]])) })); } catch { /* full or private */ } }, 300);
+  if (!LIVE) return; clearTimeout(keepT); keepT = setTimeout(() => { try { localStorage.setItem(planKey(DAY), JSON.stringify({ date: DAY, made: saved?.made || today(), chat: 1, landed, intent, sent, on: [...on], order: $("#order").value, blocks: Object.fromEntries(T.map(b => [idOf(b), [b.at === "held" ? b.from : b.at, b.start, b.min, b.lock, b.hand, b.done, b.plan, b.one, b.want]])) })); localStorage.removeItem("meowday-plan"); } catch { /* full or private */ } }, 300);
 }
+let bumped = 0, intent = "", sent = 0;
 function restore() {
   for (const b of T) if (b.closed) b.done = true; if (!saved) return false; landed = !!saved.landed; on.clear(); (saved.on || []).forEach(a => on.add(a)); if (!saved.chat) on.add("Claude"); if (saved.order) $("#order").value = saved.order;
   for (const b of T) { const x = saved.blocks[idOf(b)]; if (!x) continue; if (b.fresh && x[0] === "shelf" && !saved.chat) continue; if (b.fix) { b.done = !!x[5]; continue; } [b.at, , b.min, b.lock, b.hand] = x; b.start = x[1]; b.plan = x[6]; b.one = !!x[7]; if (x[8] != null) b.want = x[8]; b.done = b.src ? !!b.closed : !!x[5]; if (b.at === "done" && !b.done) b.at = "pile"; }
-  for (const b of dayList()) if (!b.fix && !b.done && dayList().some(o => o !== b && (o.fix || o.id < b.id) && hits(b.start, b.start + b.min, o))) b.at = "pile"; // a meeting moved onto it
-  for (const b of T) if (b.done) stars.push({ b, x: 0, y: 0, f: 1 }); return true;
+  for (const b of dayList()) if (!b.fix && !b.done && dayList().some(o => o !== b && (o.fix || o.id < b.id) && hits(b.start, b.start + b.min, o))) { b.at = "pile"; bumped++; } // a meeting moved onto it
+  for (const b of T) if (b.done) stars.push({ b, x: 0, y: 0, f: 1 }); intent = saved.intent || ""; sent = saved.sent || 0;
+  // An intention set the night before goes into Oggi once that day's brief is there.
+  if (LIVE && !AHEAD && ahead() && intent && !sent && brief?.day?.date === DAY && !(brief.day.intentions || "").includes(intent)) { const text = [brief.day.intentions, intent].filter(Boolean).join("\n"); api(`/api/day/${brief.day.id}`, { method: "PATCH", body: { intentions: text } }).then(() => { brief.day.intentions = text; sent = 1; persist(); }).catch(() => { /* try again next load */ }); }
+  return true;
 }
 $("#vu").onclick = () => (VT = clamp(VT - 180, D0, D1 - span)); $("#vd").onclick = () => (VT = clamp(VT + 180, D0, D1 - span));
 stage.addEventListener("wheel", e => { const p = at(e); if (!overCal(p)) return; const v = clamp(VT + e.deltaY / R.k * .8, D0, D1 - span); if (v !== VT) { VT = v; e.preventDefault(); } }, { passive: false });
@@ -880,11 +901,11 @@ $("#png").onclick = async () => {
 $("#snd").onclick = e => { sound = !sound; e.target.setAttribute("aria-pressed", sound); e.target.textContent = sound ? "Sound off" : "Sound on"; if (sound) meow(); };
 
 // ---------- go ----------
-if (LIVE) document.title = "Meow · Oggi"; const back2 = restore(); VT = V = clamp(Math.floor((NOW - 40) / 30) * 30, D0, D1 - 540); measure();
+if (LIVE) document.title = "Meow · Oggi"; const back2 = restore(); VT = V = clamp(Math.floor((LOOK() - 40) / 30) * 30, D0, D1 - 540); measure();
 if (!LIVE) for (const [n, s] of [["November GE", 10 * 60], ["Reply to Ana", 13 * 60]]) { const b = T.find(b => b.t.startsWith(n)); b.at = "day"; b.start = s; } layout();
 for (const b of T) if (b.at === "day" || b.at === "pile") Object.assign(b, { x: b.tx, y: b.ty, w: b.tw, h: b.th });
 M.x = M.goal = homeX(); idle(); for (const a of [M.L, M.R]) { a.x = a.tx; a.y = a.ty; }
-say(trouble || (back2 ? "Welcome back. I kept your day as you left it." : NOW < 720 ? "Morning. Shall we land first, or just stack?" : "Hello. Shall we land first, or just stack?"), 6); layout(); showT();
+say(trouble || (AHEAD ? (back2 ? `Here's ${dayText} as you left it.` : `Let's stack ${dayText}. It'll be waiting for you.`) : back2 && ahead() ? `Here's the day you stacked ahead.${bumped ? ` ${bumped > 1 ? `${bumped} blocks landed` : "One block landed"} on a meeting, so ${bumped > 1 ? "they're" : "it's"} back on the pile.` : ""}` : back2 ? "Welcome back. I kept your day as you left it." : NOW < 720 ? "Morning. Shall we land first, or just stack?" : "Hello. Shall we land first, or just stack?"), 7); layout(); showT();
 let lastW = innerWidth; addEventListener("resize", () => { if (innerWidth === lastW && R.phone) return; lastW = innerWidth; measure(); layout(); });
 let last = performance.now(), acc = 0;
 requestAnimationFrame(function loop(n) { acc += Math.min(.05, (n - last) / 1000); last = n; while (acc >= 1 / 120) { step(1 / 120); acc -= 1 / 120; } draw(); requestAnimationFrame(loop); });
@@ -902,5 +923,5 @@ async function pull() {
 }
 if (LIVE) { setInterval(pull, 60000); document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); }); }
 const born = Date.now(); if (LIVE) document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - born > 15 * 6e4 && !tm.run && !F && card.hidden && sheet.hidden && !running) location.reload(); });
-if (new URLSearchParams(location.search).has("test")) window.__m = { T, M, past, pull, on, tm, P, stars, next, sun, get fx() { return fx; }, set trickN(v) { trickN = v; }, get trick() { return trick; }, set peek(v) { peek = v; airT = 0; }, plan, picture, step, draw, get job() { return job; }, get running() { return running; }, get view() { return V; }, advise, planLine, land, dayFlow, windDown, checkIn, get stage() { return F?.i; } };
+if (new URLSearchParams(location.search).has("test")) window.__m = { T, M, past, pull, on, tm, P, stars, next, sun, settle, layout, AHEAD, DAY, from0, get bumped() { return bumped; }, set intent(v) { intent = v; }, get fx() { return fx; }, set trickN(v) { trickN = v; }, get trick() { return trick; }, set peek(v) { peek = v; airT = 0; }, plan, picture, step, draw, get job() { return job; }, get running() { return running; }, get view() { return V; }, advise, planLine, land, dayFlow, windDown, checkIn, get stage() { return F?.i; } };
 })();
