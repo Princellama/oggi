@@ -15,6 +15,7 @@ button{cursor:pointer}
 header{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;padding:16px 24px 12px}
 h1{font:600 32px/1.05 var(--serif);margin:0;letter-spacing:-.01em}
 .when{margin:3px 0 0;color:var(--dim);font-size:14px}
+.days{display:flex;gap:4px;margin:8px 0 0}.days a{min-height:30px;display:inline-flex;align-items:center;padding:0 12px;border-radius:999px;border:1px solid var(--line);color:var(--dim);text-decoration:none;font-size:13px;font-weight:550}.days a:hover{color:var(--star);background:rgba(244,239,228,.08)}.days a[aria-current]{background:var(--lime);border-color:var(--lime);color:#171a0c}
 .sum{display:flex;gap:22px;margin:0 auto 0 12px;padding:0}
 .sum div b{display:block;font:600 22px/1.1 var(--serif);font-variant-numeric:tabular-nums}
 .sum div span{color:var(--dim);font-size:13px}

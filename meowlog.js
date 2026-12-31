@@ -1,13 +1,13 @@
 // Oggi · what Meow has learned: how long each kind of block really takes, and what was left at the end of the day.
 // One JSON code block ({"meow":1,...}) on the child page "Meow log" of the VisionBoard key page in Notion, so the
 // phone and the computer learn together. It holds kinds ("CPA:return"), item ids and the names of
-// Eric's own standing blocks, never the titles of Oggi items. Today's calendar (plan) is here too, for SKY's Timeline.
+// Eric's own standing blocks, never the titles of Oggi items. The calendars (plans, one per day) are here too, for SKY's Timeline.
 const vb = require("./visionboard");
 const TITLE = "Meow log";
 const plain = (b) => ((b.code && b.code.rich_text) || []).map((t) => t.plain_text).join("");
 let chain = Promise.resolve();
 const queued = (fn) => { const p = chain.then(fn, fn); chain = p.catch(() => {}); return p; };
-const EMPTY = () => ({ meow: 1, times: [], roll: null, plan: null });
+const EMPTY = () => ({ meow: 1, times: [], roll: null, plans: {} });
 let cache = null; // { at, page, blockId, data }
 
 async function kids(id) {
@@ -36,7 +36,7 @@ async function save(st) {
   else st.blockId = (await vb.api("PATCH", `/blocks/${st.page}/children`, { children: [{ type: "code", code }] })).results[0].id;
   st.at = Date.now();
 }
-const get = async () => { const { times, roll, plan } = (await load()).data; return { times, roll, plan }; };
+const get = async () => { const { times, roll, plans } = (await load()).data; return { times, roll, plans }; };
 // One time per item per day; m null takes it back (the block was not finished after all).
 const time = (f) => queued(async () => {
   const st = await load(true);
@@ -46,11 +46,10 @@ const time = (f) => queued(async () => {
 });
 const roll = (date, ids, plan) => queued(async () => {
   const st = await load(true);
-  if (st.data.roll && st.data.roll.date > date) return; // a tab left open since yesterday
-  if (JSON.stringify(st.data.roll) === JSON.stringify({ date, ids }) && !plan) return;
-  if (plan && st.data.plan && st.data.plan.date === date && st.data.plan.at > plan.at) return; // a newer plan came from the other device
-  st.data.roll = { date, ids };
-  if (plan) st.data.plan = Object.assign({ date }, plan);
+  // ids is null for a day planned ahead: nothing is left over from a day that hasn't happened
+  if (ids && !(st.data.roll && st.data.roll.date > date)) st.data.roll = { date, ids };
+  if (plan && !((st.data.plans[date] || {}).at > plan.at)) st.data.plans[date] = Object.assign({ date }, plan); // unless a newer one came from the other device
+  for (const d of Object.keys(st.data.plans).sort().slice(0, -4)) delete st.data.plans[d];
   await save(st);
 });
 module.exports = { get, time, roll };

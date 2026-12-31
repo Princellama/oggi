@@ -963,11 +963,11 @@
   let meowSrv = null;
   function meowPlan() {
     const n0 = wall(nowD()), today = n0.getFullYear() + "-" + String(n0.getMonth() + 1).padStart(2, "0") + "-" + String(n0.getDate()).padStart(2, "0");
-    let mine = null; try { mine = JSON.parse(localStorage.getItem("meowday-plan")); } catch { /* none */ }
-    const c = [mine, meowSrv].filter((x) => x && x.date === today && x.at && x.blocks).sort((a, b) => b.at - a.at)[0];
+    let mine = null; try { mine = JSON.parse(localStorage.getItem("meowday-plan:" + today)); } catch { /* none */ }
+    const c = [mine, meowSrv && meowSrv[today]].filter((x) => x && x.date === today && x.at && x.blocks).sort((a, b) => b.at - a.at)[0];
     return c && Object.entries(c.blocks).some(([k, x]) => x[0] === "day" && !(c.names || {})[k]) ? c : null;   // the routines alone are not a stacked day
   }
-  const loadMeow = () => fetch("/api/meow", { credentials: "same-origin", cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { meowSrv = (j && j.plan) || null; }).catch(() => {});
+  const loadMeow = () => fetch("/api/meow", { credentials: "same-origin", cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((j) => { meowSrv = (j && j.plans) || null; }).catch(() => {});
   // The Timeline as Meow has it: each item and routine at its own time. What waits on Meow's pile or shelf stays off;
   // anything Meow hasn't seen yet is fitted into the free time, so nothing new is missing.
   function meowSequence(mp, open, evs, fl, p) {

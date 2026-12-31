@@ -716,11 +716,11 @@ app.put("/api/meow/roll", requireAuth, wrap(async (req, res) => {
   const date = mDate(req.body.date), p = req.body.plan; let plan = null;
   if (p && typeof p === "object" && p.blocks && typeof p.blocks === "object") {
     const n = (v, a, b) => Math.max(a, Math.min(b, Math.round(Number(v)) || 0));
-    plan = { at: n(p.at, 0, 9e15), landed: !!p.landed, on: (Array.isArray(p.on) ? p.on : []).slice(0, 10).map((x) => vbStr(x, 20)), order: vbStr(p.order, 10), blocks: {}, names: {} };
+    plan = { at: n(p.at, 0, 9e15), made: /^\d{4}-\d{2}-\d{2}$/.test(p.made || "") ? p.made : undefined, landed: !!p.landed, on: (Array.isArray(p.on) ? p.on : []).slice(0, 10).map((x) => vbStr(x, 20)), order: vbStr(p.order, 10), blocks: {}, names: {} };
     for (const [id, x] of Object.entries(p.blocks).slice(0, 120)) if (/^[\w:-]{1,80}$/.test(id) && Array.isArray(x)) plan.blocks[id] = [["day", "pile", "shelf", "done"].includes(x[0]) ? x[0] : "pile", n(x[1], 0, 1440), n(x[2], 5, 720), !!x[3], !!x[4], !!x[5], null, !!x[7], x[8] == null ? null : n(x[8], 0, 1440), n(x[9], 0, 9e7), !!x[10]];
     for (const [k, t] of Object.entries(p.names || {}).slice(0, 30)) if (plan.blocks[k]) plan.names[k] = vbStr(t, 120);
   }
-  await meowlog.roll(date, (Array.isArray(req.body.ids) ? req.body.ids : []).slice(0, 40).map(mId), plan); res.json({ ok: true });
+  await meowlog.roll(date, Array.isArray(req.body.ids) ? req.body.ids.slice(0, 40).map(mId) : null, plan); res.json({ ok: true });
 }));
 // The day calendar where Meow stacks the open items. It reads /api/brief and closes items through
 // PATCH /api/item/:id like the rest of Oggi; the plan for the day stays on the device.
