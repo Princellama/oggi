@@ -1411,6 +1411,11 @@ app.get("/api/visionboard", requireAuth, wrap(async (req, res) => {
   res.json(Object.assign(d, p));
 }));
 const vbStr = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+app.put("/api/visionboard/principles", requireAuth, wrap(async (req, res) => {
+  const list = (Array.isArray((req.body || {}).list) ? req.body.list : []).map((r) => ({ t: vbStr(r && r.t, 60), d: vbStr(r && r.d, 300) })).filter((r) => r.t).slice(0, 8);
+  await vboard.savePrinciples(list);
+  res.json({ ok: true });
+}));
 app.put("/api/visionboard/goal/:id", requireAuth, wrap(async (req, res) => {
   if (!/^(new|[\w-]{1,40})$/.test(req.params.id)) throw bad("id");
   const b = req.body || {};

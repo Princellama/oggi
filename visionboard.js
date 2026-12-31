@@ -68,7 +68,7 @@ async function load() {
 // Cards he adds, changes or deletes, and photos he picks, live on the same Notion page: the edits as a
 // second JSON code block ({"edits":1,...}) and each photo as an image block. The base bundle never changes.
 // Without Notion (local runs) they are kept in memory.
-const EMPTY = () => ({ edits: 1, deleted: [], changed: {}, added: [], photos: {} });
+const EMPTY = () => ({ edits: 1, deleted: [], changed: {}, added: [], photos: {}, principles: [] });
 let mem = null;      // local fallback
 let eCache = null;   // { at, edits, blockId }
 const urls = new Map(); // image block id -> { url, at }
@@ -126,6 +126,7 @@ function applyEdits(base, ed) {
   const full = (list) => list.filter((g) => !gone.has(g.id)).map(fix).concat((ed.added || []).filter((g) => !gone.has(g.id)).map(fix));
   for (const k of ["main.GOALS", "timeline.GOALS"]) if (data[k]) data[k] = full(data[k]);
   if (data["habits.GOALS"]) data["habits.GOALS"] = full(data["main.GOALS"] || []).map(SUB);
+  if ((ed.principles || []).length) data.words = Object.assign({}, data.words, { principles: ed.principles });
   return data;
 }
 
@@ -155,6 +156,12 @@ async function saveGoal(id, f) {
   }
   await writeEdits(ed);
   return gid;
+}
+
+// "How I'll get there" under Words to live by: [{ t, d }], in his order.
+async function savePrinciples(list) {
+  const { edits } = await readEdits();
+  await writeEdits(Object.assign(JSON.parse(JSON.stringify(edits)), { principles: list }));
 }
 
 async function deleteGoal(id) {
@@ -207,4 +214,4 @@ async function getImage(k) {
   return b64 ? Buffer.from(b64, "base64") : null;
 }
 
-module.exports = { getData, getImage, saveGoal, deleteGoal, setPhoto, api, keyPage, useNotion };
+module.exports = { getData, getImage, saveGoal, savePrinciples, deleteGoal, setPhoto, api, keyPage, useNotion };
