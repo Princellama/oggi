@@ -31,6 +31,7 @@ const vboard = require("./visionboard");
 const vacts = require("./vbactions");
 const meowlog = require("./meowlog");
 const chours = require("./hours");
+const pbill = require("./phonebill");
 const vshare = require("./vbshare");
 
 const PORT = process.env.PORT || 8080;
@@ -752,6 +753,7 @@ app.post("/api/coin/reimb", requireAuth, wrap(async (req, res) => {
 }));
 app.patch("/api/coin/reimb/:id", requireAuth, wrap(async (req, res) => res.json(await coinstore.updateReimb(req.params.id, reimbFields(req.body)))));
 app.get("/coin", (req, res) => { res.set("Cache-Control", "no-cache"); res.sendFile(path.join(__dirname, "public", "coin.html")); });
+app.get(["/phone", "/phone/"], (req, res) => { res.set("Cache-Control", "no-cache"); res.sendFile(path.join(__dirname, "public", "phone.html")); });
 app.get(["/coin/strategy", "/coin/strategy/"], (req, res) => { res.set("Cache-Control", "no-cache"); res.sendFile(path.join(__dirname, "public", "coin-strategy.html")); });
 
 // ---------- /networth ----------
@@ -1267,6 +1269,64 @@ app.put("/api/cpa/hours/fee/:id", requireAuth, wrap(async (req, res) => { await 
 app.put("/api/cpa/hours/assign", requireAuth, wrap(async (req, res) => { await chours.assign(hMonth(req.body.month), mId(req.body.item), req.body.client ? mId(req.body.client) : null); res.json({ ok: true }); }));
 app.post("/api/cpa/hours/time", requireAuth, wrap(async (req, res) => { const min = Math.round(Number(req.body.min)); if (!(min >= 1 && min <= 1440)) throw bad("minutes"); await chours.addTime({ client: mId(req.body.client), min, date: mDate(req.body.date), note: String(req.body.note || "").slice(0, 120) }); res.json({ ok: true }); }));
 app.delete("/api/cpa/hours/time/:month/:id", requireAuth, wrap(async (req, res) => { await chours.dropTime(hMonth(req.params.month), mId(req.params.id)); res.json({ ok: true }); }));
+
+// ---------- /phone: the shared phone bill (phonebill.js) ----------
+const hiToday = () => new Date(Date.now() - 10 * 3600_000).toISOString().slice(0, 10); // Hawaii has no daylight saving
+const pCents = (v, neg) => { const n = Math.round(Number(v) * 100) / 100; if (v === "" || v == null || !Number.isFinite(n) || Math.abs(n) > 1e5 || (!neg && n < 0)) throw bad("That amount doesn't look right."); return n; };
+const pText = (v, max) => String(v || "").replace(/[\r\n]+/g, " ").trim().slice(0, max);
+const pNum = (v) => { const n = String(v || "").replace(/\D/g, "").replace(/^1(?=\d{10}$)/, ""); if (n && n.length !== 10 && n.length !== 4) throw bad("Use the full number with area code, or just the last four digits."); return n; };
+const pSave = (fn) => wrap(async (req, res) => { const id = await fn(req); res.json({ ok: true, id: id || undefined, data: pbill.view((await pbill.load()).data, hiToday()) }); });
+app.get("/api/phone", requireAuth, wrap(async (req, res) => { res.set("Cache-Control", "no-store"); res.json(Object.assign(pbill.view((await pbill.load()).data, hiToday()), { canEmail: DEMO || !!process.env.RESEND_API_KEY })); }));
+function phonePerson(b) {
+  const f = {};
+  if ("name" in b) { f.name = pText(b.name, 60); if (!f.name) throw bad("Type a name first."); }
+  if ("cell" in b) { f.cell = pNum(b.cell); if (f.cell.length === 4) throw bad("To text someone, Oggi needs the full number with area code."); }
+  if ("email" in b) { f.email = pText(b.email, 120).toLowerCase(); if (f.email && !/^[^\s@<>,;"]+@[^\s@<>,;"]+\.[a-z]{2,}$/.test(f.email)) throw bad("That email address doesn't look right."); }
+  if ("note" in b) f.note = pText(b.note, 300);
+  if ("direct" in b) f.direct = b.direct === true || undefined;
+  if ("since" in b) f.since = hMonth(b.since);
+  if ("until" in b) f.until = b.until ? hMonth(b.until) : undefined;
+  if ("amt" in b) { f.amt = b.amt === "" || b.amt == null ? null : pCents(b.amt); f.all = b.all === true; }
+  return f;
+}
+app.post("/api/phone/person", requireAuth, pSave((req) => { const f = phonePerson(req.body); if (!f.name) throw bad("Type a name first."); return pbill.savePerson(null, f, hiToday().slice(0, 7)); }));
+app.patch("/api/phone/person/:id", requireAuth, pSave((req) => pbill.savePerson(mId(req.params.id), phonePerson(req.body), hiToday().slice(0, 7))));
+app.delete("/api/phone/person/:id", requireAuth, pSave((req) => pbill.dropPerson(mId(req.params.id))));
+app.post("/api/phone/pay", requireAuth, pSave((req) => { const amt = pCents(req.body.amt); if (!amt) throw bad("Type the amount first."); return pbill.addPay({ p: mId(req.body.p), amt, d: mDate(req.body.d), how: pText(req.body.how, 30), note: pText(req.body.note, 120) || undefined }); }));
+app.delete("/api/phone/pay/:id", requireAuth, pSave((req) => pbill.dropPay(mId(req.params.id))));
+app.post("/api/phone/extra", requireAuth, pSave((req) => { const amt = pCents(req.body.amt, true); if (!amt) throw bad("Type the amount first."); return pbill.addExtra({ p: mId(req.body.p), amt, d: mDate(req.body.d), note: pText(req.body.note, 120) || "Extra charge" }); }));
+app.delete("/api/phone/extra/:id", requireAuth, pSave((req) => pbill.dropExtra(mId(req.params.id))));
+const phoneLine = (b) => { const f = {}; if ("num" in b) { f.num = pNum(b.num); if (!f.num) throw bad("Type the number, or its last four digits."); } if ("who" in b) f.who = pText(b.who, 60); if ("note" in b) f.note = pText(b.note, 160); if ("payer" in b) f.payer = b.payer ? mId(b.payer) : ""; if ("state" in b) { if (!["on", "off", "check"].includes(b.state)) throw bad("state"); f.state = b.state; } return f; };
+app.post("/api/phone/line", requireAuth, pSave((req) => { const f = phoneLine(req.body); if (!f.num) throw bad("Type the number, or its last four digits."); return pbill.saveLine(null, f); }));
+app.patch("/api/phone/line/:id", requireAuth, pSave((req) => pbill.saveLine(mId(req.params.id), phoneLine(req.body))));
+app.delete("/api/phone/line/:id", requireAuth, pSave((req) => pbill.dropLine(mId(req.params.id))));
+app.put("/api/phone/bill", requireAuth, pSave((req) => pbill.setBill(hMonth(req.body.month), req.body.amt === "" || req.body.amt == null ? null : pCents(req.body.amt))));
+app.put("/api/phone/setup", requireAuth, pSave((req) => { const due = Math.round(Number(req.body.due)); if (!(due >= 1 && due <= 28)) throw bad("Pick a due day from 1 to 28."); return pbill.setup({ due, how: pText(req.body.how, 80), me: pText(req.body.me, 40) }); }));
+// Text and copy happen on Eric's own phone; this only notes that a reminder went out.
+app.post("/api/phone/sent", requireAuth, pSave((req) => { if (!["text", "copy"].includes(req.body.via)) throw bad("via"); return pbill.addSent({ p: mId(req.body.p), d: hiToday(), via: req.body.via }); }));
+app.delete("/api/phone/sent/:id", requireAuth, pSave((req) => pbill.dropSent(mId(req.params.id))));
+// Email: one message per person, each with only their own balance, and only to the address saved for them.
+const phoneMailed = new Map();
+app.post("/api/phone/email", requireAuth, wrap(async (req, res) => {
+  const list = Array.isArray(req.body.items) ? req.body.items.slice(0, 20) : [], d = (await pbill.load(true)).data, out = [];
+  if (!list.length) throw bad("Nobody was picked.");
+  const addr = (/<([^>]+)>/.exec(MAIL_FROM) || [, MAIL_FROM])[1], me = (d.me || "Oggi").replace(/[<>"\r\n]/g, "");
+  for (const it of list) {
+    const p = d.people.find((x) => x.id === it.id), text = String(it.text || "").trim().slice(0, 2000);
+    if (!p || !p.email || !text) { out.push({ id: it.id, ok: false, why: "No email address saved." }); continue; }
+    if (Date.now() - (phoneMailed.get(p.id) || 0) < 60_000) { out.push({ id: p.id, ok: false, why: "Emailed less than a minute ago." }); continue; }
+    phoneMailed.set(p.id, Date.now());
+    let ok = DEMO, why = "";
+    if (!DEMO) try {
+      const r = await fetch("https://api.resend.com/emails", { method: "POST", headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify({ from: `${me} <${addr}>`, to: [p.email], reply_to: ALLOWED[0] || undefined, subject: "Your phone bill balance", text }) });
+      ok = r.ok; if (!ok) { console.error("phone bill email", r.status); why = "The email service turned it down."; }
+    } catch (e) { console.error("phone bill email", e.message); why = "The email service didn't answer."; }
+    if (ok) await pbill.addSent({ p: p.id, d: hiToday(), via: "email" }).catch((e) => console.error("phone bill log", e.message)); else phoneMailed.delete(p.id);
+    out.push({ id: p.id, ok, why });
+  }
+  res.json({ results: out, data: pbill.view((await pbill.load()).data, hiToday()) });
+}));
+
 app.patch("/api/cpa/client/:id", requireAuth, wrap(async (req, res) => res.json(await cstore.updateClient(req.params.id, cpaClientFields(req.body)))));
 app.post("/api/cpa/client", requireAuth, wrap(async (req, res) => { const f = cpaClientFields(req.body); if (!f.name) throw bad("name"); res.json(await cstore.createClient({ status: "Active", ...f })); }));
 app.get("/api/cpa/client/:id/plan", requireAuth, wrap(async (req, res) => {

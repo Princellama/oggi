@@ -130,6 +130,13 @@ Eric's CPA client meetings, added 3 Nov 2026. Same sign-in; **CPA** in the botto
 - **Deadlines** (`/cpa/deadlines`): the next five months worked out from each active client's services and entity — G-45 monthly (20th), 941/UC-B6, federal and Hawaii estimates, W-2/HW-2 and 1099-NEC, 1120-S/1065, 1040/N-11, N-35/N-20, G-49. Weekends roll to Monday; holidays aren't adjusted. The next one shows top right on every tab.
 - **Notion**: CPA Clients (`97239e72-6236-4d0c-a626-5b8f63a4e047`) and CPA Meetings (`5a57185f-c613-49f0-a106-ec1e8506bd52`, Client relation ↔ Meetings), both under Second Brain / Medicare Marketing, the page shared with the oggi integration (move them only to a page that integration can see). Agenda is JSON `[{t, done}]` written by Oggi. Overrides: `NOTION_CPA_CLIENTS_DS`, `NOTION_CPA_MEETINGS_DS`. Demo data in `cpa-demo.js`.
 
+## Phone bill (/phone)
+The shared phone bill: who is on which line, who pays Eric for it, what each of them owes, and reminders (`phonebill.js`, `public/phone-app.js`).
+- **Balance**: worked out every time from the monthly amount, extra charges and payments, oldest month first. It is never stored. A month counts as past due the day after the due day.
+- **Reminders**: **Text** opens Messages on his phone with the words filled in, and he presses send; **Email** goes through Resend, one message per person with only their own balance, replies to `ALLOWED_EMAIL`. Nothing goes out by itself.
+- **Data**: one `{"phone":1,...}` JSON code block on the Notion page **Phone bill**, under the VisionBoard key page. Names, numbers and amounts stay there; this repo is public, and `OGGI_DEMO` shows made-up people.
+- **Claude**: to log a payment, add `{"id":"<8 hex>","p":"<person id>","amt":100,"d":"YYYY-MM-DD","how":"Venmo"}` to `pays` and keep the rest as it is. Venmo payments arrive as emails.
+
 ## FLOWN (/flown)
 
 Eric's FLOWN focus sessions (Tim Longhurst's community), added 27 Oct 2026. Private to him like the rest of Oggi; link in the bottom nav.
